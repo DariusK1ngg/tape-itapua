@@ -2,7 +2,7 @@
 import { PhCheck, PhLink, PhWhatsappLogo } from '@phosphor-icons/vue'
 import { enlaceWhatsApp } from '#shared/resumen'
 
-const props = defineProps<{ texto: string; url: string; etiqueta?: string }>()
+const props = defineProps<{ texto: string; url: string; etiqueta?: string; secundario?: boolean }>()
 const copiado = ref(false)
 
 async function copiar() {
@@ -23,7 +23,7 @@ async function copiar() {
 
 <template>
   <div class="compartir">
-    <a :href="enlaceWhatsApp(texto)" class="btn btn-tinta" target="_blank" rel="noopener">
+    <a :href="enlaceWhatsApp(texto)" class="btn" :class="secundario ? 'btn-suave' : 'btn-tinta'" target="_blank" rel="noopener">
       <PhWhatsappLogo :size="22" aria-hidden="true" />
       {{ etiqueta ?? 'Compartir por WhatsApp' }}
     </a>

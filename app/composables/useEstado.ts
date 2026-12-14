@@ -69,6 +69,16 @@ export function useEstado() {
     const eventos: [string, Lista][] = [
       ['hogar', 'hogares'], ['ruta', 'rutas'], ['ayuda', 'ayuda'], ['vehiculo', 'vehiculos'], ['oficial', 'oficiales'], ['riesgo', 'riesgo'],
     ]
+    // Con la pantalla apagada más de un minuto se corta el canal para ahorrar batería; al volver se reconecta y se trae todo
+    let apagado: ReturnType<typeof setTimeout> | undefined
+    document.addEventListener('visibilitychange', () => {
+      clearTimeout(apagado)
+      if (document.hidden) apagado = setTimeout(() => cliente.disconnect(), 60_000)
+      else if (!cliente.isConnected()) {
+        cliente.connect()
+        traer()
+      }
+    })
     for (const [ev, lista] of eventos) {
       canal.on('broadcast', { event: ev }, ({ payload }) => poner(lista, payload as never))
       canal.on('broadcast', { event: `${ev}_fin` }, ({ payload }) => quitar(lista, (payload as { id: number }).id))

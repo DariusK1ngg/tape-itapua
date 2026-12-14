@@ -73,7 +73,7 @@ async function votar(voto: 'sigue' | 'libre') {
         </div>
         <p v-if="mensaje" class="secundario detalle-msg" role="status">{{ mensaje }}</p>
       </div>
-      <Compartir :texto="textoCompartir" :url="url" etiqueta="Avisar por WhatsApp" />
+      <Compartir :texto="textoCompartir" :url="url" etiqueta="Avisar por WhatsApp" secundario />
     </div>
   </Hoja>
 </template>

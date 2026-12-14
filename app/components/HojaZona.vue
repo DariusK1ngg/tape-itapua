@@ -63,7 +63,7 @@ const TEXTO = {
       </div>
 
       <button type="button" class="btn btn-tinta" @click="emit('reportar')">Contar cómo está mi casa</button>
-      <Compartir :texto="textoCompartir" :url="url" />
+      <Compartir :texto="textoCompartir" :url="url" secundario />
 
       <button type="button" class="zona-calculo-btn" :aria-expanded="verCalculo" @click="verCalculo = !verCalculo">
         Cómo se calcula el color
