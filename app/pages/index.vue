@@ -213,9 +213,45 @@ onMounted(async () => {
   } catch {}
 })
 
+const sitio = useRuntimeConfig().public.siteUrl
 useSeoMeta({
-  ogTitle: 'Tape Itapúa',
+  ogTitle: 'Tape Itapúa · rutas y caminos en la emergencia',
   ogDescription: 'Rutas cortadas, puentes y barrios sin luz ni agua en Itapúa, reportado por vecinos.',
+  // Cambia cada 5 minutos: así WhatsApp no muestra una vieja
+  ogImage: `${sitio}/og/itapua/estado.png?t=${Math.floor(Date.now() / 300_000)}`,
+  ogImageWidth: 1200,
+  ogImageHeight: 630,
+  ogImageAlt: 'Cantidad de tramos con problemas en Itapúa y en qué distritos',
+  ogUrl: `${sitio}/`,
+  twitterCard: 'summary_large_image',
+})
+useHead({
+  script: [{
+    type: 'application/ld+json',
+    innerHTML: JSON.stringify({
+      '@context': 'https://schema.org',
+      '@graph': [
+        {
+          '@type': 'WebSite',
+          '@id': `${sitio}/#sitio`,
+          url: `${sitio}/`,
+          name: 'Tape Itapúa',
+          inLanguage: 'es-PY',
+          description: 'Mapa ciudadano de Itapúa: rutas cortadas, puentes, arroyos desbordados y barrios sin luz ni agua, reportado por vecinos.',
+          publisher: { '@id': `${sitio}/#org` },
+        },
+        {
+          '@type': 'Organization',
+          '@id': `${sitio}/#org`,
+          name: 'Tape Itapúa',
+          url: `${sitio}/`,
+          logo: `${sitio}/pwa-512x512.png`,
+          areaServed: { '@type': 'AdministrativeArea', name: 'Itapúa, Paraguay' },
+          sameAs: ['https://github.com/DariusK1ngg/tape-itapua'],
+        },
+      ],
+    }),
+  }],
 })
 </script>
 

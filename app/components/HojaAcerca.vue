@@ -49,7 +49,7 @@ const distrito = computed(() => distritoPorId(props.distritoId))
       <p>
         No pedimos nombre ni teléfono. Las casas se muestran a unos 100 m de su lugar real y los comentarios de los hogares no se
         publican. Las fotos se publican solo después de que las revisa alguien de moderación, sin la ubicación que guarda el
-        celular, y se borran cuando vence el aviso o a los 7 días.
+        celular, y se borran cuando vence el aviso o a los 7 días. <NuxtLink to="/privacidad">Todo sobre privacidad</NuxtLink>.
       </p>
       <button type="button" class="btn btn-suave" @click="emit('actualizar')">Actualizar datos ahora</button>
 

@@ -37,7 +37,7 @@ defineProps<{ seccion?: 'distritos' | 'datos' }>()
         <p>
           Código MIT, <a href="https://github.com/DariusK1ngg/tape-itapua" target="_blank" rel="noopener">abierto en GitHub</a>, basado en el
           <a href="https://github.com/guidoboselli/mapaemergencia" target="_blank" rel="noopener">Mapa de emergencia de Asunción</a>
-          de Guido Boselli.
+          de Guido Boselli. <NuxtLink to="/privacidad">Privacidad</NuxtLink>.
         </p>
       </div>
     </footer>

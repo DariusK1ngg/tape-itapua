@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { Resvg } from '@resvg/resvg-js'
 import { haceTexto } from '#shared/reglas'
-import { horaPy, type ResumenZona } from '#shared/resumen'
+import { horaPy, type DistritoResumen, type ResumenZona } from '#shared/resumen'
 import { NOMBRE_TIPO_RUTA, type RutaPublica } from '#shared/tipos'
 import { TAPE_PATH } from './marca'
 
@@ -83,13 +83,13 @@ export function svgZona(r: ResumenZona, ahora: Date): string {
       : `${s.reportes} hogares · sin luz ${Math.round(s.sinLuz * 100)} % · sin agua ${Math.round(s.sinAgua * 100)} % · agua adentro ${Math.round(s.aguaCasa * 100)} %`
   cuerpo += `<circle cx="80" cy="${r.tramos.length ? 512 : 420}" r="14" fill="${C.sem[s.color]}"/>
     <text x="108" y="${r.tramos.length ? 522 : 430}" font-family="Switzer" font-size="28" fill="${C.tinta}">${xml(textoSem)}</text>`
-  return marco(cuerpo, `${horaPy(ahora)} · avisos de vecinos, sin verificar · tape-itapua`)
+  return marco(cuerpo, `${horaPy(ahora)} · avisos de vecinos, sin verificar · tapeitapua.site`)
 }
 
 export function svgTramo(t: RutaPublica | null, distrito: string, ahora: Date): string {
   if (!t) {
     return marco(`<text x="64" y="250" font-family="Switzer" font-weight="600" font-size="56" fill="${C.tinta}">Este aviso ya venció o se cerró</text>
-      <text x="64" y="310" font-family="Switzer" font-size="30" fill="${C.suave}">Mirá el mapa para ver cómo está el camino ahora.</text>`, `${horaPy(ahora)} · tape-itapua`)
+      <text x="64" y="310" font-family="Switzer" font-size="30" fill="${C.suave}">Mirá el mapa para ver cómo está el camino ahora.</text>`, `${horaPy(ahora)} · tapeitapua.site`)
   }
   const avisos = t.confirmaciones + 1
   let cuerpo = `${rombo(80, 160, 70)}
@@ -98,7 +98,29 @@ export function svgTramo(t: RutaPublica | null, distrito: string, ahora: Date): 
     <text x="64" y="350" font-family="Switzer" font-weight="600" font-size="40" fill="${C.tinta}">Último aviso ${xml(haceTexto(t.actualizado, ahora))} (${horaPy(t.actualizado)})</text>`
   if (t.comentario) cuerpo += `<text x="64" y="420" font-family="Switzer" font-size="32" fill="${C.tinta}">“${xml(cortar(t.comentario, 64))}”</text>`
   if (t.libres) cuerpo += `<text x="64" y="480" font-family="Switzer" font-size="28" fill="${C.suave}">${t.libres === 1 ? '1 vecino dice' : `${t.libres} vecinos dicen`} que ya está libre</text>`
-  return marco(cuerpo, `${horaPy(ahora)} · aviso de vecinos, sin verificar · tape-itapua`)
+  return marco(cuerpo, `${horaPy(ahora)} · aviso de vecinos, sin verificar · tapeitapua.site`)
+}
+
+// Portada: cuántos tramos con problemas hay en todo el departamento y en qué distritos
+export function svgItapua(lista: DistritoResumen[], ahora: Date): string {
+  const conTramos = lista.filter((d) => d.tramos > 0).sort((a, b) => b.tramos - a.tramos || a.nombre.localeCompare(b.nombre, 'es'))
+  const total = conTramos.reduce((s, d) => s + d.tramos, 0)
+  let cuerpo = `<text x="64" y="190" font-family="Switzer" font-weight="600" font-size="60" fill="${C.tinta}">Rutas y caminos de Itapúa</text>`
+  if (total) {
+    cuerpo += `<rect x="64" y="232" width="84" height="84" rx="14" fill="${C.vial}"/>
+      <text x="106" y="294" text-anchor="middle" font-family="Switzer" font-weight="600" font-size="52" fill="#111">${total}</text>
+      <text x="172" y="268" font-family="Switzer" font-weight="600" font-size="38" fill="${C.tinta}">${total === 1 ? 'tramo con problemas' : 'tramos con problemas'}</text>
+      <text x="172" y="306" font-family="Switzer" font-size="26" fill="${C.suave}">en ${conTramos.length === 1 ? '1 distrito' : `${conTramos.length} distritos`}, avisado por vecinos</text>`
+    conTramos.slice(0, 3).forEach((d, i) => {
+      const y = 380 + i * 52
+      cuerpo += `${rombo(72, y - 26, 26)}<text x="124" y="${y}" font-family="Switzer" font-size="30" fill="${C.tinta}">${xml(d.nombre)}: ${d.tramos === 1 ? '1 tramo' : `${d.tramos} tramos`}</text>`
+    })
+  } else {
+    cuerpo += `<text x="64" y="270" font-family="Switzer" font-weight="600" font-size="40" fill="${C.tinta}">Sin reportes recientes de rutas o caminos</text>
+      <text x="64" y="316" font-family="Switzer" font-size="30" fill="${C.suave}">No quiere decir que estén libres: puede que nadie haya pasado.</text>
+      <text x="64" y="400" font-family="Switzer" font-size="30" fill="${C.tinta}">Los 30 distritos, reportado por vecinos.</text>`
+  }
+  return marco(cuerpo, `${horaPy(ahora)} · avisos de vecinos, sin verificar · tapeitapua.site`)
 }
 
 export async function aPng(svg: string): Promise<Buffer> {

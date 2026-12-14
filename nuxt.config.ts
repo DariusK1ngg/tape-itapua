@@ -47,6 +47,16 @@ export default defineNuxtConfig({
   },
 
   routeRules: {
+    '/**': {
+      headers: {
+        'X-Content-Type-Options': 'nosniff',
+        'Referrer-Policy': 'strict-origin-when-cross-origin',
+        'X-Frame-Options': 'SAMEORIGIN',
+        // La ubicación y la cámara (fotos) solo para esta página
+        'Permissions-Policy': 'geolocation=(self), camera=(self), microphone=(), payment=()',
+      },
+    },
+    '/panel': { headers: { 'X-Robots-Tag': 'noindex, nofollow' } },
     // Páginas para compartir: Vercel las guarda 60 s y las rehace en segundo plano
     '/d': { isr: 60 },
     '/d/**': { isr: 60 },

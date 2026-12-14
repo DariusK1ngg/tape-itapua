@@ -9,6 +9,27 @@ useSeoMeta({
 })
 
 const sitio = useRuntimeConfig().public.siteUrl
+useHead({
+  script: [{
+    type: 'application/ld+json',
+    innerHTML: JSON.stringify({
+      '@context': 'https://schema.org',
+      '@type': 'Dataset',
+      name: 'Reportes ciudadanos de rutas, hogares y ayuda en Itapúa',
+      description: 'Avisos de rutas, caminos y puentes, reportes de hogares (luz, agua, señal), semáforo por barrio, puntos de ayuda, vehículos voluntarios y avisos oficiales del departamento de Itapúa, Paraguay, reportados por vecinos durante temporales.',
+      url: `${sitio}/datos`,
+      license: 'https://creativecommons.org/licenses/by/4.0/',
+      isAccessibleForFree: true,
+      inLanguage: 'es-PY',
+      spatialCoverage: { '@type': 'Place', name: 'Departamento de Itapúa, Paraguay' },
+      creator: { '@type': 'Organization', name: 'Tape Itapúa', url: `${sitio}/` },
+      distribution: [
+        { '@type': 'DataDownload', encodingFormat: 'text/csv', contentUrl: `${sitio}/api/datos/rutas.csv` },
+        { '@type': 'DataDownload', encodingFormat: 'application/geo+json', contentUrl: `${sitio}/api/datos/barrios.geojson` },
+      ],
+    }),
+  }],
+})
 const distrito = ref('')
 const DESCRIPCION: Record<Conjunto, string> = {
   rutas: 'Avisos de rutas, caminos y puentes, incluidos los vencidos y cerrados.',
