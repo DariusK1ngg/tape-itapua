@@ -4,38 +4,55 @@ import {
 } from '@phosphor-icons/vue'
 import { haceTexto } from '#shared/reglas'
 import { NOMBRE_TIPO_AYUDA, NOMBRE_TIPO_OFICIAL, NOMBRE_TIPO_RUTA, NOMBRE_TIPO_VEHICULO } from '#shared/tipos'
-import { FUENTES_OFICIALES, TIPOS_OFICIAL, type TipoAyuda, type TipoOficial, type TipoRuta, type TipoVehiculo } from '#shared/constantes'
+import { FUENTES_OFICIALES, TIPOS_OFICIAL, type OPERADORAS, type TipoAyuda, type TipoOficial, type TipoRuta, type TipoVehiculo } from '#shared/constantes'
 import { mensajeErrorClave, mensajeErrorEnlace, mensajeErrorIngreso, reglasClave, validarClaveNueva } from '~/utils/auth'
 import { DISTRITOS } from '~/utils/distritos'
-import { ICONO_OFICIAL, ICONO_RUTA } from '~/utils/iconos'
+import { ICONO_OFICIAL, ICONO_RUTA, ICONO_VEHICULO } from '~/utils/iconos'
+import type { ItemEditable } from '~/components/PanelEditar.vue'
 
 useHead({ title: 'Moderación · Tape Itapúa', meta: [{ name: 'robots', content: 'noindex' }] })
 
 interface VehiculoMod {
-  id: number; tipo: TipoVehiculo; capacidad: string; zona: string; horario: string; contacto: string; telefono: string
+  id: number; tipo: TipoVehiculo; capacidad: string; zona: string; horario: string; contacto: 'whatsapp' | 'llamada'; telefono: string
   denuncias: number; creado: string; motivos?: { motivo: string; detalle: string | null; creado: string }[]
+}
+interface VehiculoActivo {
+  id: number; tipo: TipoVehiculo; capacidad: string; zona: string; horario: string; contacto: 'whatsapp' | 'llamada'; telefono: string
+  lat: number | null; lng: number | null; verificado: boolean; creado: string; renovado: string
+}
+interface HogarMod {
+  id: number; creado: string; lat: number; lng: number; distritoId: string | null; barrioId: string | null
+  luz: boolean; luzDesde: string | null; agua: 'si' | 'poca' | 'no'; aguaCasa: 'no' | 'calle' | 'adentro'
+  senal: 'buena' | 'intermitente' | 'sin'; operadora: (typeof OPERADORAS)[number]; comentario: string | null
 }
 interface Cola {
   revision: VehiculoMod[]
   sinVerificar: VehiculoMod[]
+  vehiculos: VehiculoActivo[]
+  hogares: HogarMod[]
   riesgo: { id: number; nombre: string; detalle: string; lat: number; lng: number; fuente: string; aVerificar: boolean }[]
   rutas: { id: number; tipo: TipoRuta; comentario: string | null; lat: number; lng: number; distritoId: string | null; actualizado: string; confirmaciones: number; libres: number }[]
-  ayuda: { id: number; nombre: string; tipos: TipoAyuda[]; detalle: string | null; oficial: boolean; lat: number; lng: number; distritoId: string | null }[]
-  oficiales: { id: number; tipo: TipoOficial; titulo: string; fuente: string; fuenteUrl: string; lat: number | null; lng: number | null; distritoId: string | null; vigenteHasta: string }[]
+  ayuda: { id: number; nombre: string; tipos: TipoAyuda[]; detalle: string | null; horario: string | null; oficial: boolean; lat: number; lng: number; distritoId: string | null }[]
+  oficiales: { id: number; tipo: TipoOficial; titulo: string; detalle: string | null; fuente: string; fuenteUrl: string; lat: number | null; lng: number | null; distritoId: string | null; vigenteHasta: string }[]
   registro: { creado: string; accion: string; objeto: string; objetoId: string; detalle: string | null }[]
   fotos: FotoMod[]
+}
+interface RespuestaCola extends Partial<Cola> {
+  yo?: { email: string; rol: string; debeCambiarClave?: boolean }
+  cola?: Cola | null
 }
 interface FotoMod {
   id: number; objeto: 'ruta' | 'hogar' | 'ayuda' | 'vehiculo'; objetoId: number; estado: 'pendiente' | 'aprobada'; creado: string
   distritoId: string | null; detalle: string | null; url: string | null
 }
-type Objeto = 'vehiculo' | 'ruta' | 'ayuda' | 'riesgo' | 'oficial' | 'foto'
+type Objeto = 'vehiculo' | 'ruta' | 'ayuda' | 'hogar' | 'riesgo' | 'oficial' | 'foto'
 type Seccion = 'revisar' | 'publicar' | 'mapa' | 'registro'
 
-const { sesion, conClave, debeCambiarClave, cargar, revisarClaveObligatoria, pedirEnlace, entrarConClave, ponerClave, api, salir } = useSesion()
+const { sesion, conClave, debeCambiarClave, cargar, pedirEnlace, entrarConClave, ponerClave, api, salir } = useSesion()
 const ahora = useAhora()
 const yo = ref<{ email: string; rol: string } | null>(null)
 const cola = ref<Cola | null>(null)
+const iniciando = ref(true)
 const cargando = ref(false)
 const email = ref('')
 const claveIngreso = ref('')
@@ -45,7 +62,7 @@ const enlaceEnviado = ref(false)
 const error = ref<string | null>(null)
 const seccion = ref<Seccion>('revisar')
 const seccionTexto = computed({ get: () => seccion.value as string, set: (v) => (seccion.value = v as Seccion) })
-const capa = ref<'rutas' | 'ayuda' | 'oficiales' | 'riesgo' | 'fotos'>('rutas')
+const capa = ref<'rutas' | 'ayuda' | 'vehiculos' | 'hogares' | 'oficiales' | 'riesgo' | 'fotos'>('rutas')
 const capaTexto = computed({ get: () => capa.value as string, set: (v) => (capa.value = v as typeof capa.value) })
 
 const MOTIVO: Record<string, string> = { cobra: 'Cobra por la ayuda', no_responde: 'No responde', otro: 'Otra cosa' }
@@ -72,14 +89,26 @@ function deQueEs(f: FotoMod) {
   if (f.objeto === 'vehiculo') return `Vehículo: ${f.detalle ? NOMBRE_TIPO_VEHICULO[f.detalle as TipoVehiculo].toLowerCase() : ''}`
   return `Un hogar${lugar}`
 }
+const TEXTO_AGUA = { si: 'Con agua', poca: 'Poca agua', no: 'Sin agua' } as const
+const TEXTO_INUNDACION = { no: null, calle: 'Agua en la calle', adentro: 'Agua adentro' } as const
+const TEXTO_SENAL = { buena: 'Señal buena', intermitente: 'Va y viene', sin: 'Sin señal' } as const
+function resumenHogar(h: HogarMod) {
+  const partes = [h.luz ? 'Con luz' : 'Sin luz', TEXTO_AGUA[h.agua], TEXTO_INUNDACION[h.aguaCasa], `${TEXTO_SENAL[h.senal]} (${h.operadora})`]
+  return partes.filter(Boolean).join(' · ')
+}
+
 const vigentes = computed(() => ({
   rutas: (cola.value?.rutas ?? []).filter((x) => !ocultos.has(clave('ruta', x.id))),
   ayuda: (cola.value?.ayuda ?? []).filter((x) => !ocultos.has(clave('ayuda', x.id))),
+  vehiculos: (cola.value?.vehiculos ?? []).filter((x) => !ocultos.has(clave('vehiculo', x.id))),
+  hogares: (cola.value?.hogares ?? []).filter((x) => !ocultos.has(clave('hogar', x.id))),
   oficiales: (cola.value?.oficiales ?? []).filter((x) => !ocultos.has(clave('oficial', x.id))),
   riesgo: (cola.value?.riesgo ?? []).filter((x) => !ocultos.has(clave('riesgo', x.id))),
   fotos: (cola.value?.fotos ?? []).filter((x) => x.estado === 'aprobada' && !ocultos.has(clave('foto', x.id))),
 }))
-const totalVigentes = computed(() => vigentes.value.rutas.length + vigentes.value.ayuda.length + vigentes.value.oficiales.length + vigentes.value.fotos.length)
+const totalVigentes = computed(
+  () => vigentes.value.rutas.length + vigentes.value.ayuda.length + vigentes.value.vehiculos.length + vigentes.value.hogares.length + vigentes.value.oficiales.length + vigentes.value.fotos.length,
+)
 
 const tostada = ref<{ texto: string; deshacer?: () => void } | null>(null)
 let tTostada: ReturnType<typeof setTimeout> | undefined
@@ -93,12 +122,36 @@ async function refrescar() {
   error.value = null
   cargando.value = true
   try {
-    yo.value = await api('/api/mod/yo')
-    if (await revisarClaveObligatoria()) {
-      cola.value = null
-      return
+    const r = await api<RespuestaCola>('/api/mod/cola')
+    if (r.yo) {
+      yo.value = { email: r.yo.email, rol: r.yo.rol }
+      debeCambiarClave.value = Boolean(r.yo.debeCambiarClave)
+      if (r.yo.debeCambiarClave) {
+        cola.value = null
+        return
+      }
+    } else {
+      const u = await api<{ email: string; rol: string; debeCambiarClave?: boolean }>('/api/mod/yo')
+      yo.value = { email: u.email, rol: u.rol }
+      debeCambiarClave.value = Boolean(u.debeCambiarClave)
+      if (u.debeCambiarClave) {
+        cola.value = null
+        return
+      }
     }
-    cola.value = await api<Cola>('/api/mod/cola')
+    const datos = r.cola ?? r
+    cola.value = {
+      revision: datos.revision ?? [],
+      sinVerificar: datos.sinVerificar ?? [],
+      vehiculos: datos.vehiculos ?? [],
+      hogares: datos.hogares ?? [],
+      riesgo: datos.riesgo ?? [],
+      rutas: datos.rutas ?? [],
+      ayuda: datos.ayuda ?? [],
+      oficiales: datos.oficiales ?? [],
+      registro: datos.registro ?? [],
+      fotos: datos.fotos ?? [],
+    }
     ocultos.clear()
     resueltos.clear()
   } catch (e) {
@@ -106,6 +159,49 @@ async function refrescar() {
     error.value = sesion.value ? mensajeDe(e) : null
   } finally {
     cargando.value = false
+  }
+}
+
+const editandoAbierto = ref(false)
+const itemEditable = ref<ItemEditable | null>(null)
+const guardandoEdicion = ref(false)
+const errorEdicion = ref<string | null>(null)
+
+function abrirEdicion(item: ItemEditable) {
+  errorEdicion.value = null
+  itemEditable.value = item
+  editandoAbierto.value = true
+}
+
+async function guardarEdicion(payload: Record<string, unknown>) {
+  if (guardandoEdicion.value) return
+  errorEdicion.value = null
+  guardandoEdicion.value = true
+  try {
+    const r = await api<{ ok: true; item: Record<string, unknown> }>('/api/mod/editar', { method: 'POST', body: payload })
+    const obj = payload.objeto as ItemEditable['objeto']
+    const id = Number(payload.id)
+    if (cola.value) {
+      const actualizar = (lista: { id: number }[] | undefined) => {
+        const target = lista?.find((x) => Number(x.id) === id)
+        if (target) Object.assign(target, r.item)
+      }
+      if (obj === 'ruta') actualizar(cola.value.rutas)
+      else if (obj === 'ayuda') actualizar(cola.value.ayuda)
+      else if (obj === 'vehiculo') {
+        actualizar(cola.value.vehiculos)
+        actualizar(cola.value.revision)
+        actualizar(cola.value.sinVerificar)
+      } else if (obj === 'hogar') actualizar(cola.value.hogares)
+      else if (obj === 'oficial') actualizar(cola.value.oficiales)
+      else if (obj === 'riesgo') actualizar(cola.value.riesgo)
+    }
+    editandoAbierto.value = false
+    avisar('Cambios guardados.')
+  } catch (e) {
+    errorEdicion.value = mensajeDe(e)
+  } finally {
+    guardandoEdicion.value = false
   }
 }
 
@@ -216,7 +312,7 @@ async function accion(objeto: Objeto, id: number, que: 'ocultar' | 'restaurar' |
   const conjunto = que === 'ocultar' ? ocultos : resueltos
   conjunto.add(k)
   try {
-    await api('/api/mod/accion', { method: 'POST', body: { objeto, id, accion: que } })
+    await api('/api/mod/accion', { method: 'POST', body: { objeto, id: Number(id), accion: que } })
     // Una foto rechazada se borra al momento: no tiene vuelta atrás
     if (objeto === 'foto') {
       if (que === 'aprobar') {
@@ -225,6 +321,13 @@ async function accion(objeto: Objeto, id: number, que: 'ocultar' | 'restaurar' |
         resueltos.delete(k)
       }
       return avisar(que === 'aprobar' ? 'Foto publicada.' : 'Foto borrada.')
+    }
+    if (objeto === 'vehiculo' && que === 'verificar') {
+      const v = cola.value?.vehiculos.find((x) => x.id === id)
+      if (v) v.verificado = true
+    } else if (objeto === 'riesgo' && que === 'confirmar') {
+      const p = cola.value?.riesgo.find((x) => x.id === id)
+      if (p) p.aVerificar = false
     }
     avisar(TEXTO_HECHO[que]!, que === 'ocultar' ? () => deshacer(objeto, id) : undefined)
   } catch (e) {
@@ -306,34 +409,76 @@ async function publicar() {
 
 const VERBO: Record<string, string> = {
   ocultar: 'Ocultó', restaurar: 'Volvió a publicar', verificar: 'Verificó', confirmar: 'Confirmó', publicar: 'Publicó',
-  aprobar: 'Aprobó', rechazar: 'Rechazó', quitar: 'Quitó',
+  aprobar: 'Aprobó', rechazar: 'Rechazó', quitar: 'Quitó', editar: 'Editó',
 }
 const COSA: Record<string, string> = {
-  foto: 'la foto', vehiculo: 'el vehículo', ruta: 'el aviso de ruta', ayuda: 'el punto de ayuda', riesgo: 'el punto de riesgo', oficial: 'el aviso oficial', albergue: 'el albergue',
+  foto: 'la foto', vehiculo: 'el vehículo', ruta: 'el aviso de ruta', ayuda: 'el punto de ayuda', hogar: 'el reporte de hogar',
+  riesgo: 'el punto de riesgo', oficial: 'el aviso oficial', albergue: 'el albergue',
 }
 const hora = (f: string) => new Date(f).toLocaleString('es-PY', { dateStyle: 'short', timeStyle: 'short' })
 
 async function cerrarSesion() {
   await salir()
   cerrarCambioClave()
+  editandoAbierto.value = false
   claveIngreso.value = ''
   verClaveIngreso.value = false
   enlaceEnviado.value = false
   error.value = null
   yo.value = null
   cola.value = null
+  iniciando.value = false
 }
 
 onMounted(async () => {
   cargar()
   if (sesion.value) await refrescar()
+  iniciando.value = false
 })
 </script>
 
 <template>
-  <div class="panel" :class="{ 'panel-fuera': !yo || debeCambiarClave }">
+  <div class="panel" :class="{ 'panel-fuera': !iniciando && (!yo || debeCambiarClave) }">
+    <div v-if="iniciando || cargando" class="panel-progreso" aria-hidden="true"><span /></div>
+
+    <!-- Carga inicial con sesión guardada: esqueleto con la misma estructura del panel -->
+    <template v-if="iniciando">
+      <aside class="panel-lado" aria-hidden="true">
+        <span class="marca publica-marca">
+          <span class="cartel marca-tape">Tape</span>
+          <span class="marca-lugar">Moderación</span>
+        </span>
+        <div class="esq-nav">
+          <span class="esq-linea" />
+          <span class="esq-linea d1" />
+          <span class="esq-linea d2" />
+          <span class="esq-linea d1" />
+        </div>
+      </aside>
+      <div class="panel-movil" aria-hidden="true">
+        <div class="panel-movil-barra">
+          <span class="marca publica-marca">
+            <span class="cartel marca-tape">Tape</span>
+            <span class="marca-lugar">Moderación</span>
+          </span>
+        </div>
+        <div class="esq-barra" />
+      </div>
+      <main class="panel-cuerpo" role="status" aria-label="Cargando el panel">
+        <div class="esq-cabeza">
+          <span class="esq-titulo" />
+          <span class="secundario esq-texto">Cargando el panel…</span>
+        </div>
+        <div class="esq-tarjetas">
+          <div class="esq-tarjeta" />
+          <div class="esq-tarjeta d1" />
+          <div class="esq-tarjeta d2" />
+        </div>
+      </main>
+    </template>
+
     <!-- Sin sesión: una tarjeta sola en el medio -->
-    <main v-if="!yo" class="panel-entrar">
+    <main v-else-if="!yo" class="panel-entrar">
       <div class="panel-entrar-tarjeta">
         <NuxtLink to="/" class="marca publica-marca">
           <span class="cartel marca-tape">Tape</span>
@@ -579,7 +724,7 @@ onMounted(async () => {
           <div class="panel-titulo">
             <h1 id="t-revisar">Para revisar</h1>
             <button type="button" class="btn btn-suave panel-actualizar" :disabled="cargando" @click="refrescar">
-              <PhArrowClockwise :size="18" aria-hidden="true" /> {{ cargando ? 'Actualizando…' : 'Actualizar' }}
+              <PhArrowClockwise :size="18" :class="{ girando: cargando }" aria-hidden="true" /> {{ cargando ? 'Actualizando…' : 'Actualizar' }}
             </button>
           </div>
           <p v-if="cola && !pendientes" class="panel-vacio">
@@ -606,7 +751,8 @@ onMounted(async () => {
                 <li v-for="(m, i) in v.motivos" :key="i">{{ MOTIVO[m.motivo] }}<template v-if="m.detalle">: “{{ m.detalle }}”</template> · {{ haceTexto(m.creado, ahora) }}</li>
               </ul>
               <a :href="`tel:${v.telefono}`" class="panel-tel"><PhPhoneCall :size="18" aria-hidden="true" /> {{ v.telefono }}</a>
-              <div class="panel-botones">
+              <div class="panel-botones tres">
+                <button type="button" class="btn btn-suave" @click="abrirEdicion({ objeto: 'vehiculo', id: v.id, tipo: v.tipo, capacidad: v.capacidad, zona: v.zona, horario: v.horario, contacto: v.contacto, telefono: v.telefono })">Editar</button>
                 <button type="button" class="btn btn-suave" @click="accion('vehiculo', v.id, 'restaurar')">Volver a publicar</button>
                 <button type="button" class="btn btn-tinta" @click="accion('vehiculo', v.id, 'ocultar')">Sacar</button>
               </div>
@@ -616,7 +762,8 @@ onMounted(async () => {
               <h2>{{ NOMBRE_TIPO_VEHICULO[v.tipo] }}, {{ v.capacidad }}</h2>
               <p>{{ v.zona }} · {{ v.horario }}</p>
               <a :href="`tel:${v.telefono}`" class="panel-tel"><PhPhoneCall :size="18" aria-hidden="true" /> {{ v.contacto === 'whatsapp' ? 'WhatsApp' : 'Llamada' }}: {{ v.telefono }}</a>
-              <div class="panel-botones">
+              <div class="panel-botones tres">
+                <button type="button" class="btn btn-suave" @click="abrirEdicion({ objeto: 'vehiculo', id: v.id, tipo: v.tipo, capacidad: v.capacidad, zona: v.zona, horario: v.horario, contacto: v.contacto, telefono: v.telefono })">Editar</button>
                 <button type="button" class="btn btn-suave" @click="accion('vehiculo', v.id, 'ocultar')">Sacar</button>
                 <button type="button" class="btn btn-tinta" @click="accion('vehiculo', v.id, 'verificar')">Verificar</button>
               </div>
@@ -626,9 +773,10 @@ onMounted(async () => {
               <h2>{{ p.nombre }}</h2>
               <p class="secundario">{{ p.fuente }}</p>
               <NuxtLink :to="enMapa(p.lat, p.lng)!" target="_blank" class="panel-tel"><PhMapPin :size="18" aria-hidden="true" /> Ver dónde está</NuxtLink>
-              <div class="panel-botones">
+              <div class="panel-botones tres">
+                <button type="button" class="btn btn-suave" @click="abrirEdicion({ objeto: 'riesgo', id: p.id, nombre: p.nombre, detalle: p.detalle, fuente: p.fuente })">Editar</button>
                 <button type="button" class="btn btn-suave" @click="accion('riesgo', p.id, 'ocultar')">Sacar</button>
-                <button type="button" class="btn btn-tinta" @click="accion('riesgo', p.id, 'confirmar')">Está bien ubicado</button>
+                <button type="button" class="btn btn-tinta" @click="accion('riesgo', p.id, 'confirmar')">Confirmar</button>
               </div>
             </article>
           </TransitionGroup>
@@ -691,7 +839,7 @@ onMounted(async () => {
           <div class="panel-titulo">
             <h1 id="t-mapa">En el mapa ahora</h1>
             <button type="button" class="btn btn-suave panel-actualizar" :disabled="cargando" @click="refrescar">
-              <PhArrowClockwise :size="18" aria-hidden="true" /> {{ cargando ? 'Actualizando…' : 'Actualizar' }}
+              <PhArrowClockwise :size="18" :class="{ girando: cargando }" aria-hidden="true" /> {{ cargando ? 'Actualizando…' : 'Actualizar' }}
             </button>
           </div>
           <Pestanas
@@ -700,8 +848,10 @@ onMounted(async () => {
             etiqueta="Qué mirar"
             :opciones="[
               { valor: 'rutas', texto: `Rutas (${vigentes.rutas.length})` },
-              { valor: 'oficiales', texto: `Oficiales (${vigentes.oficiales.length})` },
               { valor: 'ayuda', texto: `Ayuda (${vigentes.ayuda.length})` },
+              { valor: 'vehiculos', texto: `Vehículos (${vigentes.vehiculos.length})` },
+              { valor: 'hogares', texto: `Hogares (${vigentes.hogares.length})` },
+              { valor: 'oficiales', texto: `Oficiales (${vigentes.oficiales.length})` },
               { valor: 'riesgo', texto: `Riesgo (${vigentes.riesgo.length})` },
               { valor: 'fotos', texto: `Fotos (${vigentes.fotos.length})` },
             ]"
@@ -729,20 +879,8 @@ onMounted(async () => {
                 </div>
                 <div class="panel-fila-acciones">
                   <NuxtLink :to="enMapa(r.lat, r.lng)!" target="_blank" class="btn btn-suave">Ver</NuxtLink>
-                  <button type="button" class="btn btn-suave" @click="accion('ruta', r.id, 'ocultar')">Ocultar</button>
-                </div>
-              </li>
-            </template>
-            <template v-else-if="capa === 'oficiales'">
-              <li v-for="o in vigentes.oficiales" :key="`o${o.id}`" class="panel-fila">
-                <span class="marca-oficial chica" aria-hidden="true"><component :is="ICONO_OFICIAL[o.tipo]" :size="18" /></span>
-                <div class="panel-fila-texto">
-                  <strong>{{ o.titulo }}</strong>
-                  <span class="secundario">{{ NOMBRE_TIPO_OFICIAL[o.tipo] }} · {{ o.fuente }} · {{ nombreDistrito(o.distritoId) }} · hasta {{ hora(o.vigenteHasta) }}</span>
-                </div>
-                <div class="panel-fila-acciones">
-                  <NuxtLink v-if="enMapa(o.lat, o.lng)" :to="enMapa(o.lat, o.lng)!" target="_blank" class="btn btn-suave">Ver</NuxtLink>
-                  <button type="button" class="btn btn-suave" @click="accion('oficial', o.id, 'ocultar')">Retirar</button>
+                  <button type="button" class="btn btn-suave" @click="abrirEdicion({ objeto: 'ruta', id: r.id, tipo: r.tipo, comentario: r.comentario })">Editar</button>
+                  <button type="button" class="btn btn-suave" @click="accion('ruta', r.id, 'ocultar')">Quitar</button>
                 </div>
               </li>
             </template>
@@ -751,12 +889,58 @@ onMounted(async () => {
                 <span class="marca-ayuda chica" aria-hidden="true" />
                 <div class="panel-fila-texto">
                   <strong>{{ a.nombre }}<template v-if="a.oficial"> · oficial</template></strong>
-                  <span class="secundario">{{ a.tipos.map((t) => NOMBRE_TIPO_AYUDA[t]).join(', ') }} · {{ nombreDistrito(a.distritoId) }}</span>
+                  <span class="secundario">{{ a.tipos.map((t) => NOMBRE_TIPO_AYUDA[t]).join(', ') }} · {{ nombreDistrito(a.distritoId) }}<template v-if="a.horario"> · {{ a.horario }}</template></span>
                   <span v-if="a.detalle">{{ a.detalle }}</span>
                 </div>
                 <div class="panel-fila-acciones">
                   <NuxtLink :to="enMapa(a.lat, a.lng)!" target="_blank" class="btn btn-suave">Ver</NuxtLink>
-                  <button type="button" class="btn btn-suave" @click="accion('ayuda', a.id, 'ocultar')">Ocultar</button>
+                  <button type="button" class="btn btn-suave" @click="abrirEdicion({ objeto: 'ayuda', id: a.id, nombre: a.nombre, tipos: a.tipos, detalle: a.detalle, horario: a.horario })">Editar</button>
+                  <button type="button" class="btn btn-suave" @click="accion('ayuda', a.id, 'ocultar')">Quitar</button>
+                </div>
+              </li>
+            </template>
+            <template v-else-if="capa === 'vehiculos'">
+              <li v-for="v in vigentes.vehiculos" :key="`v${v.id}`" class="panel-fila">
+                <span class="marca-vehiculo chico" aria-hidden="true"><component :is="ICONO_VEHICULO[v.tipo]" :size="18" /></span>
+                <div class="panel-fila-texto">
+                  <strong>{{ NOMBRE_TIPO_VEHICULO[v.tipo] }}, {{ v.capacidad }}</strong>
+                  <span>{{ v.zona }} · {{ v.horario }}</span>
+                  <span class="secundario">{{ v.verificado ? 'Verificado' : 'Sin verificar' }} · {{ v.contacto === 'whatsapp' ? 'WhatsApp' : 'Llamada' }} {{ v.telefono }} · {{ haceTexto(v.renovado, ahora) }}</span>
+                </div>
+                <div class="panel-fila-acciones">
+                  <NuxtLink v-if="enMapa(v.lat, v.lng)" :to="enMapa(v.lat, v.lng)!" target="_blank" class="btn btn-suave">Ver</NuxtLink>
+                  <button type="button" class="btn btn-suave" @click="abrirEdicion({ objeto: 'vehiculo', id: v.id, tipo: v.tipo, capacidad: v.capacidad, zona: v.zona, horario: v.horario, contacto: v.contacto, telefono: v.telefono })">Editar</button>
+                  <button type="button" class="btn btn-suave" @click="accion('vehiculo', v.id, 'ocultar')">Quitar</button>
+                </div>
+              </li>
+            </template>
+            <template v-else-if="capa === 'hogares'">
+              <li v-for="h in vigentes.hogares" :key="`h${h.id}`" class="panel-fila">
+                <span class="marca-hogar" :class="{ alerta: !h.luz || h.aguaCasa === 'adentro' || h.agua === 'no' }" aria-hidden="true" />
+                <div class="panel-fila-texto">
+                  <strong>{{ nombreDistrito(h.distritoId) }} · {{ haceTexto(h.creado, ahora) }}</strong>
+                  <span>{{ resumenHogar(h) }}</span>
+                  <span v-if="h.comentario" class="secundario">“{{ h.comentario }}”</span>
+                </div>
+                <div class="panel-fila-acciones">
+                  <NuxtLink :to="enMapa(h.lat, h.lng)!" target="_blank" class="btn btn-suave">Ver</NuxtLink>
+                  <button type="button" class="btn btn-suave" @click="abrirEdicion({ objeto: 'hogar', id: h.id, luz: h.luz, luzDesde: h.luzDesde, agua: h.agua, aguaCasa: h.aguaCasa, senal: h.senal, operadora: h.operadora, comentario: h.comentario })">Editar</button>
+                  <button type="button" class="btn btn-suave" @click="accion('hogar', h.id, 'ocultar')">Quitar</button>
+                </div>
+              </li>
+            </template>
+            <template v-else-if="capa === 'oficiales'">
+              <li v-for="o in vigentes.oficiales" :key="`o${o.id}`" class="panel-fila">
+                <span class="marca-oficial chica" aria-hidden="true"><component :is="ICONO_OFICIAL[o.tipo]" :size="18" /></span>
+                <div class="panel-fila-texto">
+                  <strong>{{ o.titulo }}</strong>
+                  <span v-if="o.detalle">{{ o.detalle }}</span>
+                  <span class="secundario">{{ NOMBRE_TIPO_OFICIAL[o.tipo] }} · {{ o.fuente }} · {{ nombreDistrito(o.distritoId) }} · hasta {{ hora(o.vigenteHasta) }}</span>
+                </div>
+                <div class="panel-fila-acciones">
+                  <NuxtLink v-if="enMapa(o.lat, o.lng)" :to="enMapa(o.lat, o.lng)!" target="_blank" class="btn btn-suave">Ver</NuxtLink>
+                  <button type="button" class="btn btn-suave" @click="abrirEdicion({ objeto: 'oficial', id: o.id, tipo: o.tipo, titulo: o.titulo, detalle: o.detalle, fuente: o.fuente, fuenteUrl: o.fuenteUrl })">Editar</button>
+                  <button type="button" class="btn btn-suave" @click="accion('oficial', o.id, 'ocultar')">Retirar</button>
                 </div>
               </li>
             </template>
@@ -769,7 +953,8 @@ onMounted(async () => {
                 </div>
                 <div class="panel-fila-acciones">
                   <NuxtLink :to="enMapa(p.lat, p.lng)!" target="_blank" class="btn btn-suave">Ver</NuxtLink>
-                  <button type="button" class="btn btn-suave" @click="accion('riesgo', p.id, 'ocultar')">Sacar</button>
+                  <button type="button" class="btn btn-suave" @click="abrirEdicion({ objeto: 'riesgo', id: p.id, nombre: p.nombre, detalle: p.detalle, fuente: p.fuente })">Editar</button>
+                  <button type="button" class="btn btn-suave" @click="accion('riesgo', p.id, 'ocultar')">Quitar</button>
                 </div>
               </li>
             </template>
@@ -791,6 +976,14 @@ onMounted(async () => {
         </section>
       </main>
 
+      <PanelEditar
+        v-model:abierto="editandoAbierto"
+        :item="itemEditable"
+        :guardando="guardandoEdicion"
+        :error="errorEdicion"
+        @guardar="guardarEdicion"
+      />
+
       <Transition name="sube">
         <div v-if="tostada" class="panel-tostada" role="status">
           <span>{{ tostada.texto }}</span>
@@ -805,6 +998,91 @@ onMounted(async () => {
 .panel {
   min-height: 100%;
   background: var(--fondo);
+}
+.panel-progreso {
+  position: fixed;
+  z-index: 60;
+  inset: 0 0 auto;
+  height: 3px;
+  overflow: hidden;
+  background: var(--fondo-2);
+}
+.panel-progreso span {
+  display: block;
+  width: 36%;
+  height: 100%;
+  background: var(--verde);
+  border-radius: 0 3px 3px 0;
+  animation: barra-carga 1.15s var(--ease) infinite;
+}
+@keyframes barra-carga {
+  from { transform: translateX(-110%); }
+  to { transform: translateX(310%); }
+}
+.girando {
+  animation: girar 750ms linear infinite;
+}
+@keyframes girar {
+  to { transform: rotate(360deg); }
+}
+.esq-nav {
+  display: grid;
+  gap: 10px;
+}
+.esq-linea,
+.esq-barra,
+.esq-titulo,
+.esq-tarjeta {
+  display: block;
+  border-radius: var(--radio);
+  background: var(--fondo-2);
+  animation: pulso-panel 1.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+.esq-linea {
+  height: 44px;
+}
+.esq-barra {
+  height: 42px;
+}
+.esq-cabeza {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+.esq-titulo {
+  width: 180px;
+  height: 32px;
+}
+.esq-texto {
+  font-size: 14px;
+}
+.esq-tarjetas {
+  display: grid;
+  gap: 12px;
+}
+.esq-tarjeta {
+  height: 92px;
+  background: var(--superficie);
+}
+.esq-linea.d1,
+.esq-tarjeta.d1 {
+  animation-delay: 140ms;
+}
+.esq-linea.d2,
+.esq-tarjeta.d2 {
+  animation-delay: 280ms;
+}
+@keyframes pulso-panel {
+  0%, 100% { opacity: 0.5; }
+  50% { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .panel-progreso span {
+    width: 100%;
+    animation: none;
+  }
 }
 .panel .marca {
   text-decoration: none;
@@ -1104,6 +1382,9 @@ onMounted(async () => {
   gap: 8px;
   margin-top: 10px;
 }
+.panel-botones.tres {
+  grid-template-columns: auto 1fr 1fr;
+}
 .panel-botones.una {
   grid-template-columns: 1fr;
 }
@@ -1188,6 +1469,23 @@ onMounted(async () => {
   height: 18px;
   margin: 0 12px;
   box-shadow: none;
+}
+.marca-vehiculo.chico {
+  width: 34px;
+  height: 34px;
+  margin: 0 4px;
+  background: var(--fondo-2);
+  box-shadow: none;
+}
+.marca-hogar {
+  width: 14px;
+  height: 14px;
+  margin: 0 14px;
+  border-radius: 50%;
+  background: var(--sem-verde);
+}
+.marca-hogar.alerta {
+  background: var(--sem-rojo);
 }
 .riesgo-fijo.chico {
   width: 38px;

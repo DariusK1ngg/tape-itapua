@@ -278,7 +278,14 @@ useSeoMeta({
     <footer class="abajo">
       <template v-if="!eligiendoEnMapa">
         <button type="button" class="tramos-resumen" @click="abrirResumen">
-          <template v-if="capa === 'ayuda'">
+          <template v-if="!estado && conexion === 'cargando'">
+            <span class="tramos-carga" aria-hidden="true" />
+            <span>
+              <strong>Cargando avisos de {{ nombreLugar }}…</strong>
+              <span class="secundario"> Rutas, barrios y ayuda en camino</span>
+            </span>
+          </template>
+          <template v-else-if="capa === 'ayuda'">
             <span class="tramos-num cartel resumen-verde">{{ ayudaDistrito.length + vehiculosDistrito.length }}</span>
             <span>
               <strong>{{ ayudaDistrito.length }} {{ ayudaDistrito.length === 1 ? 'punto de ayuda' : 'puntos de ayuda' }}</strong>
@@ -567,6 +574,18 @@ useSeoMeta({
   color: var(--superficie);
   box-shadow: var(--sombra);
   font-weight: 600;
+}
+.tramos-carga {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--fondo-2);
+  animation: pulso-suave 1.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+@keyframes pulso-suave {
+  0%, 100% { opacity: 0.45; }
+  50% { opacity: 1; }
 }
 @media (min-width: 900px) {
   .arriba {

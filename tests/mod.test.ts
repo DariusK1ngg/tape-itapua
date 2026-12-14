@@ -1,0 +1,42 @@
+import { describe, expect, it } from 'vitest'
+import { accionModSchema, editarModSchema } from '#shared/esquemas'
+
+describe('moderación: quitar y editar avisos', () => {
+  it('acepta id numérico o texto (bigint de postgres) al quitar o restaurar avisos', () => {
+    expect(accionModSchema.safeParse({ objeto: 'ruta', id: '12', accion: 'ocultar' }).success).toBe(true)
+    expect(accionModSchema.safeParse({ objeto: 'ayuda', id: 7, accion: 'ocultar' }).success).toBe(true)
+    expect(accionModSchema.safeParse({ objeto: 'vehiculo', id: '9', accion: 'ocultar' }).success).toBe(true)
+    expect(accionModSchema.safeParse({ objeto: 'hogar', id: '44', accion: 'ocultar' }).success).toBe(true)
+    expect(accionModSchema.safeParse({ objeto: 'hogar', id: '44', accion: 'restaurar' }).success).toBe(true)
+    expect(accionModSchema.safeParse({ objeto: 'ruta', id: 0, accion: 'ocultar' }).success).toBe(false)
+  })
+
+  it('valida la edición de cada tipo de aviso de vecinos y oficiales', () => {
+    expect(editarModSchema.safeParse({ objeto: 'ruta', id: '5', tipo: 'cortado', comentario: 'Agua alta en el puente' }).success).toBe(true)
+    expect(editarModSchema.safeParse({ objeto: 'ruta', id: 5, tipo: 'agua', comentario: '' }).success).toBe(true)
+
+    expect(editarModSchema.safeParse({
+      objeto: 'ayuda', id: '3', nombre: 'Club Atlético', tipos: ['agua', 'comida'], detalle: 'Hasta las 20 h', horario: '8 a 20 h',
+    }).success).toBe(true)
+    expect(editarModSchema.safeParse({ objeto: 'ayuda', id: 3, nombre: 'AB', tipos: ['agua'] }).success).toBe(false)
+
+    expect(editarModSchema.safeParse({
+      objeto: 'vehiculo', id: '2', tipo: 'camioneta', capacidad: '4 personas', zona: 'Encarnación y Cambyretá',
+      horario: 'Todo el día', contacto: 'whatsapp', telefono: '0981 123 456',
+    }).success).toBe(true)
+
+    expect(editarModSchema.safeParse({
+      objeto: 'hogar', id: '15', luz: false, luzDesde: 'ayer', agua: 'poca', aguaCasa: 'calle',
+      senal: 'intermitente', operadora: 'Tigo', comentario: 'Calle inundada',
+    }).success).toBe(true)
+
+    expect(editarModSchema.safeParse({
+      objeto: 'oficial', id: '1', tipo: 'alerta', titulo: 'Corte de energía en San Pedro',
+      detalle: 'Cuadrilla trabajando', fuente: 'ANDE', fuenteUrl: 'https://www.ande.gov.py/aviso',
+    }).success).toBe(true)
+
+    expect(editarModSchema.safeParse({
+      objeto: 'riesgo', id: 4, nombre: 'Arroyo Porã · PY06', detalle: 'Desborde frecuente', fuente: 'ABC Color',
+    }).success).toBe(true)
+  })
+})

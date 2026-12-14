@@ -148,3 +148,67 @@ export const fotoSchema = z.object({
   objeto: z.enum(OBJETOS_FOTO),
   id: z.coerce.number().int().positive(),
 })
+
+const idMod = z.coerce.number().int().positive()
+const opcional = (max: number) => z.string().trim().max(max, `Máximo ${max} caracteres`).nullish().transform((v) => (v ? v : null))
+
+export const accionModSchema = z.object({
+  objeto: z.enum(['vehiculo', 'ruta', 'ayuda', 'hogar', 'riesgo', 'oficial', 'foto']),
+  id: idMod,
+  accion: z.enum(['ocultar', 'restaurar', 'verificar', 'confirmar', 'aprobar']),
+  detalle: z.string().trim().max(200).optional(),
+})
+
+export const editarModSchema = z.discriminatedUnion('objeto', [
+  z.object({
+    objeto: z.literal('ruta'),
+    id: idMod,
+    tipo: z.enum(TIPOS_RUTA),
+    comentario: opcional(140),
+  }),
+  z.object({
+    objeto: z.literal('ayuda'),
+    id: idMod,
+    nombre: texto(80).min(3, 'Mínimo 3 caracteres'),
+    tipos: z.array(z.enum(TIPOS_AYUDA)).min(1, 'Elegí al menos un tipo').max(7),
+    detalle: opcional(200),
+    horario: opcional(80),
+  }),
+  z.object({
+    objeto: z.literal('vehiculo'),
+    id: idMod,
+    tipo: z.enum(TIPOS_VEHICULO),
+    capacidad: texto(60).min(1, 'Indicá la capacidad'),
+    zona: texto(120).min(3, 'Indicá la zona'),
+    horario: texto(80).min(2, 'Indicá el horario'),
+    contacto: z.enum(['whatsapp', 'llamada']),
+    telefono: telefonoSchema,
+  }),
+  z.object({
+    objeto: z.literal('hogar'),
+    id: idMod,
+    luz: z.boolean(),
+    luzDesde: z.enum(LUZ_DESDE).nullish().transform((v) => v ?? null),
+    agua: z.enum(['si', 'poca', 'no']),
+    aguaCasa: z.enum(['no', 'calle', 'adentro']),
+    senal: z.enum(['buena', 'intermitente', 'sin']),
+    operadora: z.enum(OPERADORAS),
+    comentario: opcional(140),
+  }),
+  z.object({
+    objeto: z.literal('oficial'),
+    id: idMod,
+    tipo: z.enum(TIPOS_OFICIAL),
+    titulo: texto(120).min(5, 'Mínimo 5 caracteres'),
+    detalle: opcional(400),
+    fuente: z.enum(FUENTES_OFICIALES),
+    fuenteUrl: z.url({ protocol: /^https?$/, error: 'El enlace tiene que empezar con http' }),
+  }),
+  z.object({
+    objeto: z.literal('riesgo'),
+    id: idMod,
+    nombre: texto(120).min(3, 'Mínimo 3 caracteres'),
+    detalle: z.string().trim().max(400, 'Máximo 400 caracteres'),
+    fuente: z.string().trim().max(200, 'Máximo 200 caracteres'),
+  }),
+])

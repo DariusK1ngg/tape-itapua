@@ -1,15 +1,17 @@
 import type { H3Event } from 'h3'
+import { accionModSchema } from '#shared/esquemas'
 import type { Moderador } from '../../utils/moderacion'
-import { z } from 'zod'
+import { ayudaPublica, hogarPublico, oficialPublico, rutaPublica, vehiculoPublico } from '../../utils/publico'
 
-const accionSchema = z.object({
-  objeto: z.enum(['vehiculo', 'ruta', 'ayuda', 'riesgo', 'oficial', 'foto']),
-  id: z.number().int().positive(),
-  accion: z.enum(['ocultar', 'restaurar', 'verificar', 'confirmar', 'aprobar']),
-  detalle: z.string().trim().max(200).optional(),
-})
-
-const TABLA = { vehiculo: 'vehiculos', ruta: 'reportes_ruta', ayuda: 'puntos_ayuda', riesgo: 'puntos_riesgo', oficial: 'avisos_oficiales', foto: 'fotos' } as const
+const TABLA = {
+  vehiculo: 'vehiculos',
+  ruta: 'reportes_ruta',
+  ayuda: 'puntos_ayuda',
+  hogar: 'reportes_hogar',
+  riesgo: 'puntos_riesgo',
+  oficial: 'avisos_oficiales',
+  foto: 'fotos',
+} as const
 
 // Fotos: aprobar la publica; ocultar (rechazar o quitar) borra el archivo al momento. No hay deshacer.
 async function accionFoto(event: H3Event, m: Moderador, id: number, accion: string) {
@@ -34,9 +36,35 @@ async function accionFoto(event: H3Event, m: Moderador, id: number, accion: stri
   if (f.antes === 'aprobada') await avisar(event, 'foto_fin', { id })
 }
 
+async function avisarRestaurado(event: H3Event, objeto: Exclude<keyof typeof TABLA, 'foto'>, id: number) {
+  const { db } = usarDb()
+  const { eq } = await import('drizzle-orm')
+  if (objeto === 'ruta') {
+    const [r] = await db.select().from(schema.reportesRuta).where(eq(schema.reportesRuta.id, id))
+    if (r) await avisar(event, 'ruta', rutaPublica(r))
+  } else if (objeto === 'ayuda') {
+    const [a] = await db.select().from(schema.puntosAyuda).where(eq(schema.puntosAyuda.id, id))
+    if (a) await avisar(event, 'ayuda', ayudaPublica(a))
+  } else if (objeto === 'vehiculo') {
+    const [v] = await db.select().from(schema.vehiculos).where(eq(schema.vehiculos.id, id))
+    if (v) await avisar(event, 'vehiculo', vehiculoPublico(v))
+  } else if (objeto === 'hogar') {
+    const [h] = await db.select().from(schema.reportesHogar).where(eq(schema.reportesHogar.id, id))
+    if (h) await avisar(event, 'hogar', hogarPublico(h))
+  } else if (objeto === 'oficial') {
+    const [o] = await db.select().from(schema.avisosOficiales).where(eq(schema.avisosOficiales.id, id))
+    if (o) await avisar(event, 'oficial', oficialPublico(o))
+  } else if (objeto === 'riesgo') {
+    const [p] = await db.select().from(schema.puntosRiesgo).where(eq(schema.puntosRiesgo.id, id))
+    if (p) await avisar(event, 'riesgo', { id: p.id, nombre: p.nombre, detalle: p.detalle, lat: p.lat, lng: p.lng, d: p.distritoId, ruta: p.ruta, aVerificar: p.aVerificar })
+  }
+}
+
 export default defineEventHandler(async (event) => {
   const m = await requerirModerador(event)
-  const d = accionSchema.parse(await readBody(event))
+  const r = accionModSchema.safeParse(await readBody(event))
+  if (!r.success) throw createError({ statusCode: 400, statusMessage: r.error.issues[0]?.message ?? 'Datos inválidos' })
+  const d = r.data
   if (d.objeto === 'foto') {
     await accionFoto(event, m, d.id, d.accion)
     return { ok: true }
@@ -50,10 +78,8 @@ export default defineEventHandler(async (event) => {
       ? await sql`update ${tabla} set activo = false where id = ${d.id} returning id`
       : await sql`update ${tabla} set oculto = true where id = ${d.id} returning id`
   } else if (d.accion === 'restaurar' && d.objeto === 'vehiculo') {
-    // Revisado: vuelve a publicarse y las denuncias quedan en el historial
     filas = await sql`update vehiculos set en_revision = false, oculto = false where id = ${d.id} returning id`
   } else if (d.accion === 'restaurar') {
-    // Deshacer un ocultar: vuelve tal como estaba; los clientes lo ven en el próximo refresco completo
     filas = d.objeto === 'riesgo' || d.objeto === 'oficial'
       ? await sql`update ${tabla} set activo = true where id = ${d.id} returning id`
       : await sql`update ${tabla} set oculto = false where id = ${d.id} returning id`
@@ -67,5 +93,8 @@ export default defineEventHandler(async (event) => {
   if (!filas.length) throw createError({ statusCode: 404, statusMessage: 'No se encontró el elemento' })
   await registrar(m, d.accion, d.objeto, d.id, d.detalle)
   if (d.accion === 'ocultar') await avisar(event, `${d.objeto}_fin`, { id: d.id })
+  else if (d.accion === 'restaurar' || d.accion === 'verificar' || d.accion === 'confirmar') {
+    await avisarRestaurado(event, d.objeto, d.id)
+  }
   return { ok: true }
 })
