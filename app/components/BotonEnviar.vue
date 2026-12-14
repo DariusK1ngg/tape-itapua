@@ -52,7 +52,7 @@ const reducir = useReducirMovimiento()
   background: var(--sem-verde);
 }
 .enviar.es-pendiente {
-  background: var(--arcilla-marcada);
+  background: var(--fondo-3);
   color: var(--tinta);
   font-size: 15px;
 }
@@ -65,8 +65,8 @@ const reducir = useReducirMovimiento()
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  border: 2.5px solid rgb(239 233 223 / 0.35);
-  border-top-color: var(--arcilla);
+  border: 2.5px solid rgb(255 255 255 / 0.35);
+  border-top-color: var(--superficie);
   animation: girar 700ms linear infinite;
 }
 @keyframes girar {

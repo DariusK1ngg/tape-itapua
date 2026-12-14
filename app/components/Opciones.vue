@@ -68,7 +68,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', medir))
   gap: 4px;
   padding: 4px;
   border-radius: var(--radio);
-  background: var(--arcilla-honda);
+  background: var(--fondo-2);
 }
 .opciones.grilla {
   gap: 8px;
@@ -80,7 +80,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', medir))
   left: 0;
   top: 0;
   border-radius: 10px;
-  background: var(--tinta);
+  background: var(--verde);
   transition: transform var(--t-media) var(--ease), width var(--t-media) var(--ease), opacity var(--t-corta) var(--ease);
   pointer-events: none;
 }
@@ -101,10 +101,10 @@ onBeforeUnmount(() => window.removeEventListener('resize', medir))
   transition: color var(--t-media) var(--ease), background-color var(--t-corta) var(--ease);
 }
 .opcion[data-state='checked'] {
-  color: var(--arcilla);
+  color: var(--superficie);
 }
 .opcion[data-state='unchecked']:hover {
-  color: var(--tierra);
+  color: var(--verde);
 }
 .grilla .opcion {
   flex-direction: row;
@@ -113,14 +113,14 @@ onBeforeUnmount(() => window.removeEventListener('resize', medir))
   padding: 12px 16px;
   min-height: 56px;
   border-radius: var(--radio);
-  background: var(--arcilla-honda);
+  background: var(--fondo-2);
   text-align: left;
 }
 .grilla .opcion[data-state='checked'] {
-  background: var(--tinta);
+  background: var(--verde);
 }
 .grilla .opcion[data-state='unchecked']:hover {
-  background: var(--arcilla-marcada);
+  background: var(--fondo-3);
   color: inherit;
 }
 </style>

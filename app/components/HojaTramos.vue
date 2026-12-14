@@ -67,12 +67,12 @@ const alcanceTexto = computed({ get: () => alcance.value as string, set: (v) => 
   min-height: 64px;
   padding: 10px 14px 10px 8px;
   border-radius: var(--radio);
-  background: var(--arcilla-honda);
+  background: var(--fondo-2);
   text-align: left;
   transition: background-color var(--t-corta) var(--ease);
 }
 .tramo:hover {
-  background: var(--arcilla-marcada);
+  background: var(--fondo-3);
 }
 .tramo-texto {
   display: grid;

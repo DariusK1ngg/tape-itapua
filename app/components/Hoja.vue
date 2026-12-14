@@ -4,6 +4,12 @@ import { PhX } from '@phosphor-icons/vue'
 
 const abierto = defineModel<boolean>('abierto', { required: true })
 defineProps<{ titulo: string; tituloOculto?: boolean; descripcion?: string; ancha?: boolean }>()
+
+// El foco va a la hoja (no al botón de cerrar): con teclado se sigue con Tab, y al tocar no aparece el aro
+function enfocarHoja(e: Event) {
+  e.preventDefault()
+  ;(e.target as HTMLElement | null)?.focus?.()
+}
 </script>
 
 <template>
@@ -13,7 +19,7 @@ defineProps<{ titulo: string; tituloOculto?: boolean; descripcion?: string; anch
         <DialogOverlay class="velo" />
       </Transition>
       <Transition name="hoja" appear>
-        <DialogContent class="hoja" :class="{ ancha }" :aria-describedby="descripcion ? undefined : undefined">
+        <DialogContent class="hoja" :class="{ ancha }" @open-auto-focus="enfocarHoja">
           <div class="manija" aria-hidden="true" />
           <div class="hoja-cabeza" :class="{ oculta: tituloOculto }">
             <DialogTitle :class="tituloOculto ? 'solo-lector' : 'hoja-titulo'">{{ titulo }}</DialogTitle>
@@ -39,7 +45,7 @@ defineProps<{ titulo: string; tituloOculto?: boolean; descripcion?: string; anch
   position: fixed;
   inset: 0;
   z-index: 1000;
-  background: rgb(22 32 30 / 0.32);
+  background: rgb(19 36 26 / 0.32);
 }
 .hoja {
   position: fixed;
@@ -50,9 +56,9 @@ defineProps<{ titulo: string; tituloOculto?: boolean; descripcion?: string; anch
   max-height: min(88dvh, 820px);
   display: flex;
   flex-direction: column;
-  background: var(--arcilla);
+  background: var(--superficie);
   border-radius: var(--radio) var(--radio) 0 0;
-  box-shadow: 0 -8px 32px rgb(22 32 30 / 0.2);
+  box-shadow: 0 -8px 32px rgb(19 36 26 / 0.2);
   padding-bottom: var(--abajo);
 }
 .hoja:focus {
@@ -62,7 +68,7 @@ defineProps<{ titulo: string; tituloOculto?: boolean; descripcion?: string; anch
   width: 44px;
   height: 5px;
   border-radius: 3px;
-  background: var(--arcilla-marcada);
+  background: var(--fondo-3);
   margin: 10px auto 0;
   flex: none;
 }
@@ -96,7 +102,7 @@ defineProps<{ titulo: string; tituloOculto?: boolean; descripcion?: string; anch
   transition: background-color var(--t-corta) var(--ease);
 }
 .cerrar:hover {
-  background: var(--arcilla-honda);
+  background: var(--fondo-2);
 }
 .hoja-cuerpo {
   overflow-y: auto;
@@ -107,8 +113,8 @@ defineProps<{ titulo: string; tituloOculto?: boolean; descripcion?: string; anch
 .hoja-pie {
   flex: none;
   padding: 12px 20px 16px;
-  background: var(--arcilla);
-  box-shadow: 0 -10px 20px -12px rgb(22 32 30 / 0.18);
+  background: var(--superficie);
+  box-shadow: 0 -10px 20px -12px rgb(19 36 26 / 0.18);
 }
 
 .velo-enter-active,
@@ -149,7 +155,7 @@ defineProps<{ titulo: string; tituloOculto?: boolean; descripcion?: string; anch
     display: none;
   }
   .velo {
-    background: rgb(22 32 30 / 0.12);
+    background: rgb(19 36 26 / 0.12);
   }
   .hoja-enter-from,
   .hoja-leave-to {

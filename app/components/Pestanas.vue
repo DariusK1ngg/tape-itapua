@@ -23,10 +23,10 @@ defineProps<{ opciones: { valor: string; texto: string }[]; etiqueta: string; fl
   display: flex;
   padding: 4px;
   border-radius: var(--radio);
-  background: var(--arcilla-honda);
+  background: var(--fondo-2);
 }
 .pestanas.flotante {
-  background: rgb(239 233 223 / 0.96);
+  background: rgb(255 255 255 / 0.96);
   box-shadow: var(--sombra-baja);
 }
 .pestanas-indicador {
@@ -37,7 +37,7 @@ defineProps<{ opciones: { valor: string; texto: string }[]; etiqueta: string; fl
   width: var(--reka-tabs-indicator-size);
   transform: translateX(var(--reka-tabs-indicator-position));
   border-radius: 10px;
-  background: var(--tinta);
+  background: var(--verde);
   transition: transform var(--t-media) var(--ease), width var(--t-media) var(--ease);
 }
 .pestana {
@@ -52,9 +52,9 @@ defineProps<{ opciones: { valor: string; texto: string }[]; etiqueta: string; fl
   transition: color var(--t-media) var(--ease);
 }
 .pestana[data-state='active'] {
-  color: var(--arcilla);
+  color: var(--superficie);
 }
 .pestana[data-state='inactive']:hover {
-  color: var(--tierra);
+  color: var(--verde);
 }
 </style>

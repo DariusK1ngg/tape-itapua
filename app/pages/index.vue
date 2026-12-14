@@ -63,9 +63,9 @@ function abrirRiesgo(id: number) {
   riesgoId.value = id
   verRiesgo.value = true
 }
-function alMover(c: { lat: number; lng: number; zoom: number }) {
+function alMover(c: { lat: number; lng: number; zoom: number; distritoId: string | null }) {
   if (c.zoom < 9) return
-  const d = distritoEn(c.lat, c.lng)
+  const d = distritoPorId(c.distritoId)
   if (d) distritoActual.value = d
 }
 function irADistrito(d: Distrito) {
@@ -261,14 +261,24 @@ useSeoMeta({
   pointer-events: auto;
 }
 .barra {
+  position: relative;
+  overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 6px 6px 6px 16px;
+  padding: 12px 6px 6px 16px;
   border-radius: var(--radio);
-  background: rgb(239 233 223 / 0.97);
+  background: rgb(255 255 255 / 0.97);
   box-shadow: var(--sombra);
+}
+/* Las tres franjas de la bandera de Itapúa, finitas, en el borde superior */
+.barra::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 6px;
+  background: linear-gradient(var(--verde) 0 2px, var(--superficie) 2px 4px, var(--rojo) 4px 6px);
 }
 .marca {
   display: flex;
@@ -280,7 +290,7 @@ useSeoMeta({
 }
 .marca-tape {
   font-size: 30px;
-  color: var(--tierra);
+  color: var(--verde);
   transform: translateY(2px);
 }
 .marca-lugar {
@@ -295,12 +305,12 @@ useSeoMeta({
   max-width: 60%;
   padding: 0 14px;
   border-radius: 10px;
-  background: var(--arcilla-honda);
+  background: var(--fondo-2);
   font-weight: 600;
   transition: background-color var(--t-corta) var(--ease);
 }
 .selector:hover {
-  background: var(--arcilla-marcada);
+  background: var(--fondo-3);
 }
 .selector-texto {
   overflow: hidden;
@@ -314,7 +324,7 @@ useSeoMeta({
   gap: 6px;
   padding: 4px 10px;
   border-radius: 8px;
-  background: rgb(239 233 223 / 0.92);
+  background: rgb(255 255 255 / 0.92);
   font-size: 13px;
   font-weight: 600;
   color: var(--tinta-suave);
@@ -344,7 +354,7 @@ useSeoMeta({
   min-height: 56px;
   padding: 10px 16px;
   border-radius: var(--radio);
-  background: rgb(239 233 223 / 0.97);
+  background: rgb(255 255 255 / 0.97);
   box-shadow: var(--sombra);
   text-align: left;
   font-size: 15px;
@@ -352,7 +362,7 @@ useSeoMeta({
   transition: background-color var(--t-corta) var(--ease);
 }
 .tramos-resumen:hover {
-  background: var(--arcilla-honda);
+  background: var(--fondo-2);
 }
 .tramos-num {
   display: grid;
@@ -381,12 +391,12 @@ useSeoMeta({
   width: 56px;
   height: 56px;
   border-radius: var(--radio);
-  background: var(--arcilla);
+  background: var(--superficie);
   box-shadow: var(--sombra);
   transition: background-color var(--t-corta) var(--ease);
 }
 .redondo:hover {
-  background: var(--arcilla-honda);
+  background: var(--fondo-2);
 }
 .reportar {
   min-height: 60px;
@@ -413,7 +423,7 @@ useSeoMeta({
   gap: 10px;
   padding: 16px;
   border-radius: var(--radio);
-  background: var(--arcilla);
+  background: var(--superficie);
   box-shadow: var(--sombra);
 }
 .elegir-texto {
@@ -436,12 +446,12 @@ useSeoMeta({
   width: 44px;
   height: 44px;
   border-radius: 10px;
-  background: rgb(239 233 223 / 0.96);
+  background: rgb(255 255 255 / 0.96);
   box-shadow: var(--sombra-baja);
   transition: background-color var(--t-corta) var(--ease);
 }
 .acerca-boton:hover {
-  background: var(--arcilla-honda);
+  background: var(--fondo-2);
 }
 
 .tostada {
@@ -454,7 +464,7 @@ useSeoMeta({
   padding: 14px 18px;
   border-radius: var(--radio);
   background: var(--tinta);
-  color: var(--arcilla);
+  color: var(--superficie);
   box-shadow: var(--sombra);
   font-weight: 600;
 }

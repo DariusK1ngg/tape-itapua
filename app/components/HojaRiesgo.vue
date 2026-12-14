@@ -67,7 +67,7 @@ const cercanos = computed(() =>
   margin: 0;
   padding: 14px 16px;
   border-radius: var(--radio);
-  background: var(--arcilla-honda);
+  background: var(--fondo-2);
 }
 .riesgo-fuente {
   margin: 0;

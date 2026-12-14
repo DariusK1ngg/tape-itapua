@@ -10,7 +10,7 @@ export default defineNuxtConfig({
       title: 'Tape Itapúa · rutas, caminos y barrios en la emergencia',
       meta: [
         { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' },
-        { name: 'theme-color', content: '#EFE9DF' },
+        { name: 'theme-color', content: '#00733A' },
         { name: 'description', content: 'Mapa ciudadano de Itapúa: rutas cortadas, puentes, arroyos desbordados y barrios sin luz ni agua, reportado por vecinos. No reemplaza al 911.' },
       ],
       link: [

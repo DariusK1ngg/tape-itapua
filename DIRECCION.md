@@ -1,31 +1,32 @@
 # Dirección de diseño · Tape Itapúa
 
-## Concepto: cartel de ruta sobre tierra colorada
+## Concepto: cartel de ruta con los colores de Itapúa
 
-Tape es camino. En Itapúa los caminos son de dos tipos: asfalto con carteles verdes y amarillos (PY01, PY06, PY08) y tierra colorada que con la lluvia se vuelve barro. El sitio toma su lenguaje de la **señalización vial** y del **papel de un mapa de colonia**:
+Tape es camino. En Itapúa los caminos son de dos tipos: asfalto con carteles (PY01, PY06, PY08) y tierra colorada que con la lluvia se vuelve barro. El sitio toma su lenguaje de la **señalización vial** y sus colores de la **bandera del departamento**: verde, blanco y rojo en franjas, con el escudo dorado en el centro.
 
-- El aviso de peligro en una ruta se dibuja como una **señal vial**: rombo amarillo con borde negro y el icono adentro. Cualquier persona que maneja por la PY06 lo reconoce sin leer.
-- Lo oficial (Municipalidad, COE, ANDE, Patrulla Caminera) va en un **escudo cuadrado oscuro**, como el cartel de número de ruta. Se distingue por forma, no solo por color.
+- El aviso de peligro en una ruta se dibuja como una **señal vial**: rombo amarillo con borde negro y el icono adentro. Cualquier persona que maneja por la PY06 lo reconoce sin leer. Ese amarillo es también el dorado del escudo.
+- Lo oficial (Municipalidad, COE, ANDE, Patrulla Caminera) va en un **escudo cuadrado oscuro**, como el cartel de número de ruta. Se distingue por la forma, no solo por el color.
 - Los hogares son **puntos chicos**; los barrios y localidades se pintan con el semáforo, con un rayado cuando hay pocos datos.
-- La interfaz es papel de arcilla clara con tinta oscura. El color fuerte (tierra colorada) aparece poco: la marca, el indicador de pestaña activa y el foco.
+- La interfaz es blanca, como la franja del medio de la bandera. El verde lleva las acciones (Reportar, enviar, pestaña y opción elegida). El rojo aparece poco: el foco del teclado y el distrito elegido.
+- La barra superior lleva las tres franjas de la bandera, finitas, en su borde de arriba. Es el único lugar donde aparece la bandera entera.
 
 Lo primero que se ve es el mapa del departamento y el botón de reportar al alcance del pulgar. No hay portada.
 
 ## Paleta
 
-| Rol | Nombre | Valor | Uso |
-|---|---|---|---|
-| Base | Arcilla | `#EFE9DF` | Superficies, hojas inferiores, barra superior |
-| Base 2 | Arcilla honda | `#E3DACB` | Campos, grupos de opciones, fondo de filas |
-| Texto | Tinta de río | `#16201E` | Texto, botón principal (Reportar), escudo oficial |
-| Acento | Tierra colorada | `#A8441E` | Marca, indicador activo, foco, enlaces. Uso escaso |
+| Rol | Valor | Uso |
+|---|---|---|
+| Base (blanco de la bandera) | `#FFFFFF` | Barra superior, hojas, paneles sobre el mapa |
+| Fondos | `#F3F5F2` · `#E8EDE7` · `#D8E0D6` | Página, campos y opciones, hover |
+| Verde de la bandera | `#00733A` (hover `#005C2E`) | Reportar, enviar, pestaña y opción activa, palabra "Tape" |
+| Rojo de la bandera | `#D21034` | Foco del teclado, distrito elegido, franja de la barra. Uso escaso |
+| Texto | `#13241A` | Texto principal, un negro verdoso |
 
-Neutros: `#5B6461` (texto secundario, AA sobre arcilla: 5,4:1), `#FFFFFF` (sobre tinta).
+El verde de la bandera es más brillante; lo oscurecí a `#00733A` para que el texto blanco encima pase AA (5,9:1). Texto secundario `#55625A` (6,2:1 sobre blanco).
 
 Funcionales (no son marca):
-- Señal vial: amarillo `#F2B200` con negro `#111111`.
-- Semáforo: rojo `#C62D2D`, amarillo `#D99A00`, verde `#3F8A3A`, gris `#8C918F` + rayado.
-- El rojo del semáforo es más frío y saturado que la tierra colorada, y nunca se usa en botones.
+- Señal vial: amarillo `#F2B200` con negro `#111111`. También el botón Emergencia y el 911.
+- Semáforo: rojo `#C62D2D`, amarillo `#D99A00`, verde `#3F8A3A`, gris `#8C918F` + rayado. Solo en el mapa y en los porcentajes, nunca en botones: así el verde de Reportar no se confunde con "todo bien".
 
 ## Tipografías (Fontshare)
 
@@ -40,7 +41,7 @@ Escala (móvil → escritorio): 13 / 15 / 17 / 22 / 30 / 44 px. Cuerpo de 15–1
 
 - Unidad de 4 px. Separaciones comunes: 8, 12, 16, 24, 32, 48.
 - **Un solo radio: 14 px** para hojas, botones, campos y paneles. Los marcadores tienen su propia forma (rombo, escudo, punto) porque son símbolos, no cajas.
-- Sin bordes de color. Los bloques se separan con espacio, con el cambio arcilla → arcilla honda y con una sombra baja y cálida (`0 6px 24px rgb(22 32 30 / .14)`) en lo que flota sobre el mapa.
+- Sin bordes de color. Los bloques se separan con espacio, con el cambio de blanco a gris verdoso y con una sombra baja (`0 6px 24px rgb(19 36 26 / .16)`) en lo que flota sobre el mapa.
 - Objetivos táctiles de 48 px como mínimo.
 
 ## Iconos

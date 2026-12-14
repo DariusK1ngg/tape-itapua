@@ -3,8 +3,9 @@ import type * as Leaflet from 'leaflet'
 import type { Estado, HogarPublico, RiesgoPublico, RutaPublica } from '#shared/tipos'
 import { NOMBRE_TIPO_RUTA } from '#shared/tipos'
 import { calcularSemaforo, pesoRuta, SEMAFORO } from '#shared/reglas'
-import { DISTRITOS, ENCARNACION, type Distrito } from '~/utils/distritos'
+import { DISTRITOS, ENCARNACION, distritoEn, type Distrito } from '~/utils/distritos'
 import { svgRiesgo, svgRuta } from '~/utils/iconos'
+import { dentro, type Geom } from '#shared/geo'
 
 const props = defineProps<{
   estado: Estado | null
@@ -13,7 +14,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   ruta: [id: number]
   riesgo: [id: number]
-  mueve: [centro: { lat: number; lng: number; zoom: number }]
+  mueve: [centro: { lat: number; lng: number; zoom: number; distritoId: string | null }]
 }>()
 
 const el = ref<HTMLElement>()
@@ -32,6 +33,13 @@ const marcadoresRuta = new Map<number, { m: Leaflet.Marker; firma: string }>()
 const puntosHogar = new Map<number, Leaflet.CircleMarker>()
 const barriosCargados = new Set<string>()
 let primeraCarga = true
+let distritosGeo: { properties: { id: string }; geometry: Geom }[] = []
+
+// Distrito real bajo el centro del mapa (polígono del INE); si los límites no cargaron, por caja
+function distritoBajo(lat: number, lng: number): string | null {
+  const f = distritosGeo.find((x) => dentro(lng, lat, x.geometry))
+  return f?.properties.id ?? distritoEn(lat, lng)?.id ?? null
+}
 
 
 const COLOR = { rojo: '#c62d2d', amarillo: '#d99a00', verde: '#3f8a3a', gris: '#8c918f' }
@@ -151,7 +159,7 @@ async function cargarBarrios() {
       const fc = await $fetch<GeoJSON.FeatureCollection>(`/geo/b/${d.id}.json`)
       L.geoJSON(fc, {
         interactive: false,
-        style: { color: '#16201e', weight: 0.8, opacity: 0.35, dashArray: '3 4', fill: false },
+        style: { color: '#13241a', weight: 0.8, opacity: 0.35, dashArray: '3 4', fill: false },
       }).addTo(capaBarrios)
     } catch {
       barriosCargados.delete(d.id)
@@ -172,15 +180,18 @@ function nombresDistrito() {
   }
 }
 
+function emitirCentro() {
+  const c = mapa.getCenter()
+  emit('mueve', { lat: c.lat, lng: c.lng, zoom: mapa.getZoom(), distritoId: distritoBajo(c.lat, c.lng) })
+}
+
 function irA(lat: number, lng: number, zoom = 14) {
   mapa?.flyTo([lat, lng], zoom, { duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 0.6 })
 }
 
+// Vuela a la ciudad cabecera, que siempre está dentro del distrito
 function irADistrito(d: Distrito) {
-  mapa?.flyToBounds(
-    [[d.bbox[1], d.bbox[0]], [d.bbox[3], d.bbox[2]]],
-    { padding: [24, 24], duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 0.7 },
-  )
+  irA(d.centro[0], d.centro[1], 13)
 }
 
 function centro() {
@@ -190,7 +201,7 @@ function centro() {
 
 function marcarYo(lat: number, lng: number, precision: number) {
   if (!yo) {
-    yo = L.circleMarker([lat, lng], { renderer, radius: 8, weight: 3, color: '#ffffff', fillColor: '#16201e', fillOpacity: 1, interactive: false })
+    yo = L.circleMarker([lat, lng], { renderer, radius: 8, weight: 3, color: '#ffffff', fillColor: '#13241a', fillOpacity: 1, interactive: false })
     yo.addTo(mapa)
   } else yo.setLatLng([lat, lng])
   if (precision > 0) irA(lat, lng, precision < 200 ? 16 : 14)
@@ -244,20 +255,21 @@ onMounted(async () => {
     if (limitesPedidos) return
     limitesPedidos = true
     $fetch<GeoJSON.FeatureCollection>('/geo/distritos.json')
-      .then((fc) =>
-        L.geoJSON(fc, {
+      .then((fc) => {
+        distritosGeo = fc.features as unknown as typeof distritosGeo
+        emitirCentro()
+        return L.geoJSON(fc, {
           interactive: false,
-          style: { color: '#16201e', weight: 1.4, opacity: 0.55, fill: false },
-        }).addTo(mapa).bringToBack(),
-      )
+          style: { color: '#13241a', weight: 1.4, opacity: 0.55, fill: false },
+        }).addTo(mapa).bringToBack()
+      })
       .catch(() => {})
   }
   fondo.once('load', pedirLimites)
   setTimeout(pedirLimites, 4000)
 
   const alMover = () => {
-    const c = mapa.getCenter()
-    emit('mueve', { lat: c.lat, lng: c.lng, zoom: mapa.getZoom() })
+    emitirCentro()
     cargarBarrios()
   }
   mapa.on('moveend', alMover)

@@ -102,7 +102,7 @@ async function votar(voto: 'sigue' | 'libre') {
   margin: 0;
   padding: 14px 16px;
   border-radius: var(--radio);
-  background: var(--arcilla-honda);
+  background: var(--fondo-2);
   font-size: 17px;
 }
 .detalle-libres {

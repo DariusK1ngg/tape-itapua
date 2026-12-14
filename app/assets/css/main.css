@@ -18,13 +18,16 @@
 }
 
 :root {
-  --arcilla: #efe9df;
-  --arcilla-honda: #e3dacb;
-  --arcilla-marcada: #d6cab6;
-  --tinta: #16201e;
-  --tinta-suave: #5b6461;
-  --tierra: #a8441e;
-  --blanco: #ffffff;
+  /* Bandera de Itapúa: verde, blanco y rojo. El amarillo es el del escudo y de la señal vial */
+  --superficie: #ffffff;
+  --fondo: #f3f5f2;
+  --fondo-2: #e8ede7;
+  --fondo-3: #d8e0d6;
+  --verde: #00733a;
+  --verde-oscuro: #005c2e;
+  --rojo: #d21034;
+  --tinta: #13241a;
+  --tinta-suave: #55625a;
 
   --vial: #f2b200;
   --vial-negro: #111111;
@@ -34,8 +37,8 @@
   --sem-gris: #8c918f;
 
   --radio: 14px;
-  --sombra: 0 6px 24px rgb(22 32 30 / 0.14), 0 1px 3px rgb(22 32 30 / 0.12);
-  --sombra-baja: 0 2px 8px rgb(22 32 30 / 0.12);
+  --sombra: 0 6px 24px rgb(19 36 26 / 0.16), 0 1px 3px rgb(19 36 26 / 0.12);
+  --sombra-baja: 0 2px 8px rgb(19 36 26 / 0.14);
 
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
   --t-corta: 180ms;
@@ -69,7 +72,7 @@ body {
   font-size: 16px;
   line-height: 1.45;
   color: var(--tinta);
-  background: var(--arcilla);
+  background: var(--fondo);
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
@@ -92,7 +95,7 @@ button {
 }
 
 :focus-visible {
-  outline: 3px solid var(--tierra);
+  outline: 3px solid var(--rojo);
   outline-offset: 2px;
 }
 
@@ -134,11 +137,11 @@ button {
   transform: scale(0.97);
 }
 .btn-tinta {
-  background: var(--tinta);
-  color: var(--arcilla);
+  background: var(--verde);
+  color: var(--superficie);
 }
 .btn-tinta:hover {
-  background: #26322f;
+  background: var(--verde-oscuro);
 }
 .btn-vial {
   background: var(--vial);
@@ -148,11 +151,11 @@ button {
   background: #e3a700;
 }
 .btn-suave {
-  background: var(--arcilla-honda);
+  background: var(--fondo-2);
   color: var(--tinta);
 }
 .btn-suave:hover {
-  background: var(--arcilla-marcada);
+  background: var(--fondo-3);
 }
 .btn[disabled] {
   opacity: 0.55;
@@ -166,7 +169,7 @@ button {
   padding: 14px 16px;
   border: 0;
   border-radius: var(--radio);
-  background: var(--arcilla-honda);
+  background: var(--fondo-2);
   resize: none;
 }
 .campo::placeholder {
@@ -187,11 +190,11 @@ button {
 /* Leaflet */
 .leaflet-container {
   font-family: var(--fuente);
-  background: #e8e2d6;
+  background: #e8ede7;
 }
 .leaflet-control-attribution {
   font-size: 10px;
-  background: rgb(239 233 223 / 0.85) !important;
+  background: rgb(255 255 255 / 0.88) !important;
   border-radius: 8px 0 0 0;
 }
 .leaflet-control-attribution a {

@@ -51,6 +51,6 @@ const emit = defineEmits<{ actualizar: [] }>()
   font-size: 14px;
 }
 .creditos a {
-  color: var(--tierra);
+  color: var(--verde);
 }
 </style>

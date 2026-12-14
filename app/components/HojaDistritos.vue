@@ -78,12 +78,12 @@ function elegir(d: Distrito) {
   transition: background-color var(--t-corta) var(--ease);
 }
 .distrito:hover {
-  background: var(--arcilla-honda);
+  background: var(--fondo-2);
 }
 .distrito[aria-current='true'] {
-  background: var(--arcilla-honda);
+  background: var(--fondo-2);
   font-weight: 600;
-  box-shadow: inset 3px 0 0 var(--tierra);
+  box-shadow: inset 3px 0 0 var(--rojo);
 }
 .distrito-conteo {
   font-size: 14px;
