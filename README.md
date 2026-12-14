@@ -22,6 +22,7 @@ Es una iniciativa independiente, **no es un sitio oficial y no reemplaza al 911*
 - Puntos de ayuda que cargan los vecinos (agua, carga de celular, internet, comida, baño, donaciones). Se borran solos si nadie los confirma en 48 h. Los albergues los carga solo la moderación, con la fuente.
 - Vehículos y embarcaciones voluntarias. Duran 24 h y se renuevan desde el mismo celular. El teléfono aparece solo al tocar "contactar" y nunca sale en los datos públicos. Con 3 denuncias se ocultan hasta que la moderación los revise.
 - Capa oficial: avisos de la Municipalidad, COE, Gobernación, SEN, ANDE, ESSAP, Patrulla Caminera o DMH, siempre con enlace a la fuente.
+- Fotos en los avisos de rutas, hogares, puntos de ayuda y vehículos. El celular las achica (WebP, 1280 px) y el servidor les borra el EXIF y el XMP antes de guardarlas en un bucket privado de Supabase Storage. Quedan pendientes hasta que la moderación las aprueba; las de hogares y vehículos solo las puede mandar quien cargó el reporte. Se borran cuando vence el aviso, a los 2 días si nadie las revisó y siempre a los 7 días (cron diario). No salen en los datos abiertos.
 - Panel de moderación en `/panel`: en la computadora con barra lateral, en el celular con pestañas. Todo lo que se oculta se puede deshacer y los lugares se marcan tocando un mapa.
 - Funciona como app instalable (PWA): abre sin señal con lo último que se bajó.
 - Compartir por WhatsApp el estado de un distrito, un barrio o un tramo, con imagen de vista previa que lleva el resumen y la hora.
