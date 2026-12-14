@@ -130,6 +130,7 @@ button {
   border-radius: var(--radio);
   font-weight: 600;
   font-size: 17px;
+  text-decoration: none;
   transition: background-color var(--t-corta) var(--ease), opacity var(--t-corta) var(--ease), transform 120ms var(--ease);
   user-select: none;
 }

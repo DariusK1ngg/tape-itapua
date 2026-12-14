@@ -29,7 +29,6 @@ let mapa: Leaflet.Map
 let L: typeof Leaflet
 // La descarga de Leaflet empieza ya, en paralelo con el resto de la página
 const cargaLeaflet = import.meta.client ? import('leaflet') : null
-let renderer: Leaflet.Canvas
 const capas = {} as Record<'hogares' | 'rutas' | 'riesgo' | 'ayuda' | 'vehiculos' | 'oficiales' | 'nombres', Leaflet.LayerGroup>
 let capaDistritos: Leaflet.GeoJSON | undefined
 const capasBarrios = new Map<string, Leaflet.GeoJSON>()
@@ -168,7 +167,7 @@ function pintarHogares(hogares: HogarPublico[]) {
     vistos.add(h.id)
     if (puntosHogar.has(h.id)) continue
     const p = L.circleMarker([h.lat, h.lng], {
-      renderer, radius: 5, weight: 1.5, color: '#ffffff', fillColor: colorHogar(h), fillOpacity: 0.95, interactive: false,
+      radius: 5, weight: 1.5, color: '#ffffff', fillColor: colorHogar(h), fillOpacity: 0.95, interactive: false,
     })
     p.addTo(capas.hogares)
     puntosHogar.set(h.id, p)
@@ -208,6 +207,15 @@ function alTocarZona(tipo: 'barrio' | 'distrito', f: GeoJSON.Feature) {
   const p = f.properties as { id: string; n?: string }
   const nombre = tipo === 'barrio' ? (p.n ?? 'Barrio') : (DISTRITOS.find((d) => d.id === p.id)?.nombre ?? 'Distrito')
   emit('zona', { tipo, id: p.id, nombre })
+}
+
+function tocarBarrioEn(lat: number, lng: number) {
+  for (const capa of capasBarrios.values()) {
+    for (const l of capa.getLayers() as (Leaflet.Layer & { feature?: GeoJSON.Feature })[]) {
+      const f = l.feature
+      if (f && dentro(lng, lat, f.geometry as Geom)) return alTocarZona('barrio', f)
+    }
+  }
 }
 
 async function cargarBarrios() {
@@ -278,7 +286,7 @@ function centro() {
 
 function marcarYo(lat: number, lng: number, precision: number) {
   if (!yo) {
-    yo = L.circleMarker([lat, lng], { renderer, radius: 8, weight: 3, color: '#ffffff', fillColor: '#13241a', fillOpacity: 1, interactive: false })
+    yo = L.circleMarker([lat, lng], { radius: 8, weight: 3, color: '#ffffff', fillColor: '#13241a', fillOpacity: 1, interactive: false })
     yo.addTo(mapa)
   } else yo.setLatLng([lat, lng])
   if (precision > 0) irA(lat, lng, precision < 200 ? 16 : 14)
@@ -289,9 +297,9 @@ defineExpose({ irA, irADistrito, centro, marcarYo })
 onMounted(async () => {
   const mod = await cargaLeaflet!
   L = ((mod as { default?: typeof Leaflet }).default ?? mod) as typeof Leaflet
-  renderer = L.canvas({ padding: 0.3 })
   mapa = L.map(el.value!, {
     zoomControl: false,
+    // Un solo lienzo para todo: si hay dos, el de arriba se come los toques del de abajo
     preferCanvas: true,
     minZoom: 7,
     maxZoom: 18,
@@ -334,8 +342,10 @@ onMounted(async () => {
         emitirCentro()
         capaDistritos = L.geoJSON(fc, {
           style: () => estiloZona(undefined, BORDE_DISTRITO),
-          onEachFeature: (f, l) => l.on('click', () => {
+          // Con zoom 13 o más el distrito queda encima de sus barrios: el toque se pasa al barrio de abajo
+          onEachFeature: (f, l) => l.on('click', (e: Leaflet.LeafletMouseEvent) => {
             if (mapa.getZoom() < 13) alTocarZona('distrito', f)
+            else tocarBarrioEn(e.latlng.lat, e.latlng.lng)
           }),
         }).addTo(mapa).bringToBack()
         pintarZonas()
