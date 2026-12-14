@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import {
-  PhArrowClockwise, PhClockCounterClockwise, PhEye, PhEyeSlash, PhKey, PhMapPin, PhMegaphone, PhPhoneCall, PhSignOut, PhTray,
+  PhArrowClockwise, PhArrowLeft, PhClockCounterClockwise, PhEye, PhEyeSlash, PhKey, PhMapPin, PhMegaphone, PhPhoneCall, PhSignOut, PhTray,
 } from '@phosphor-icons/vue'
 import { haceTexto } from '#shared/reglas'
 import { NOMBRE_TIPO_AYUDA, NOMBRE_TIPO_OFICIAL, NOMBRE_TIPO_RUTA, NOMBRE_TIPO_VEHICULO } from '#shared/tipos'
@@ -46,9 +46,14 @@ interface FotoMod {
   distritoId: string | null; detalle: string | null; url: string | null
 }
 type Objeto = 'vehiculo' | 'ruta' | 'ayuda' | 'hogar' | 'riesgo' | 'oficial' | 'foto'
-type Seccion = 'revisar' | 'publicar' | 'mapa' | 'registro'
+const SECCIONES = ['revisar', 'publicar', 'mapa', 'registro'] as const
+const CAPAS = ['rutas', 'ayuda', 'vehiculos', 'hogares', 'oficiales', 'riesgo', 'fotos'] as const
+type Seccion = (typeof SECCIONES)[number]
+type CapaMod = (typeof CAPAS)[number]
 
 const { sesion, conClave, debeCambiarClave, cargar, pedirEnlace, entrarConClave, ponerClave, api, salir } = useSesion()
+const route = useRoute()
+const router = useRouter()
 const ahora = useAhora()
 const yo = ref<{ email: string; rol: string } | null>(null)
 const cola = ref<Cola | null>(null)
@@ -60,10 +65,26 @@ const verClaveIngreso = ref(false)
 const inputEmail = ref<HTMLInputElement | null>(null)
 const enlaceEnviado = ref(false)
 const error = ref<string | null>(null)
-const seccion = ref<Seccion>('revisar')
+const leerSeccion = (v: unknown): Seccion => (SECCIONES.includes(v as Seccion) ? (v as Seccion) : 'revisar')
+const leerCapa = (v: unknown): CapaMod => (CAPAS.includes(v as CapaMod) ? (v as CapaMod) : 'rutas')
+const seccion = ref<Seccion>(leerSeccion(route.query.s))
 const seccionTexto = computed({ get: () => seccion.value as string, set: (v) => (seccion.value = v as Seccion) })
-const capa = ref<'rutas' | 'ayuda' | 'vehiculos' | 'hogares' | 'oficiales' | 'riesgo' | 'fotos'>('rutas')
-const capaTexto = computed({ get: () => capa.value as string, set: (v) => (capa.value = v as typeof capa.value) })
+const capa = ref<CapaMod>(leerCapa(route.query.c))
+const capaTexto = computed({ get: () => capa.value as string, set: (v) => (capa.value = v as CapaMod) })
+
+watch([seccion, capa], ([s, c]) => {
+  if (!import.meta.client) return
+  const query: Record<string, string> = {}
+  if (s !== 'revisar') query.s = s
+  if (s === 'mapa' && c !== 'rutas') query.c = c
+  if (route.query.s !== query.s || route.query.c !== query.c) {
+    router.replace({ query })
+  }
+})
+watch(() => [route.query.s, route.query.c], ([s, c]) => {
+  seccion.value = leerSeccion(s)
+  capa.value = leerCapa(c)
+})
 
 const MOTIVO: Record<string, string> = { cobra: 'Cobra por la ayuda', no_responde: 'No responde', otro: 'Otra cosa' }
 const mensajeDe = (e: unknown) => (e as { data?: { statusMessage?: string } }).data?.statusMessage ?? (e as Error).message
@@ -526,6 +547,9 @@ onMounted(async () => {
           <p>Listo. Abrí el correo en este mismo equipo y tocá el enlace. Si no llega en unos minutos, mirá en spam.</p>
           <button type="button" class="btn btn-suave" @click="enlaceEnviado = false; error = null">Volver al ingreso</button>
         </template>
+        <NuxtLink to="/" class="panel-volver">
+          <PhArrowLeft :size="18" aria-hidden="true" /> Volver al mapa
+        </NuxtLink>
       </div>
     </main>
 
@@ -1168,6 +1192,24 @@ onMounted(async () => {
 .panel-entrar-enlace .btn {
   width: 100%;
   font-size: 16px;
+}
+.panel-volver {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: var(--radio);
+  color: var(--tinta-suave);
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color var(--t-corta) var(--ease), color var(--t-corta) var(--ease);
+}
+.panel-volver:hover {
+  background: var(--fondo);
+  color: var(--tinta);
 }
 .campo-clave {
   position: relative;
