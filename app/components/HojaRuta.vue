@@ -2,6 +2,7 @@
 import type { RutaPublica } from '#shared/tipos'
 import { NOMBRE_TIPO_RUTA } from '#shared/tipos'
 import { faltaTexto, haceTexto } from '#shared/reglas'
+import { textoCompartirTramo } from '#shared/resumen'
 import { ICONO_RUTA } from '~/utils/iconos'
 
 const abierto = defineModel<boolean>('abierto', { required: true })
@@ -20,6 +21,9 @@ watch(() => props.ruta?.id, () => {
 const distrito = computed(() => distritoPorId(props.ruta?.d)?.nombre)
 const titulo = computed(() => (props.ruta ? NOMBRE_TIPO_RUTA[props.ruta.tipo] : 'Reporte'))
 const vecinos = computed(() => (props.ruta ? props.ruta.confirmaciones + 1 : 0))
+const sitio = useRuntimeConfig().public.siteUrl
+const url = computed(() => `${sitio}/t/${props.ruta?.id}`)
+const textoCompartir = computed(() => (props.ruta ? textoCompartirTramo(props.ruta, distrito.value ?? 'Itapúa', url.value, ahora.value) : ''))
 
 async function votar(voto: 'sigue' | 'libre') {
   if (!props.ruta || enviando.value) return
@@ -69,6 +73,7 @@ async function votar(voto: 'sigue' | 'libre') {
         </div>
         <p v-if="mensaje" class="secundario detalle-msg" role="status">{{ mensaje }}</p>
       </div>
+      <Compartir :texto="textoCompartir" :url="url" etiqueta="Avisar por WhatsApp" />
     </div>
   </Hoja>
 </template>
@@ -78,14 +83,6 @@ async function votar(voto: 'sigue' | 'libre') {
   display: flex;
   gap: 14px;
   align-items: center;
-}
-.senal-grande {
-  width: 52px;
-  height: 52px;
-  flex: none;
-}
-.senal-grande::before {
-  inset: 8px;
 }
 .detalle-hora,
 .detalle-lugar {

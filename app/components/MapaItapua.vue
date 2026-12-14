@@ -22,6 +22,7 @@ const emit = defineEmits<{
   oficial: [id: number]
   zona: [z: { tipo: 'barrio' | 'distrito'; id: string; nombre: string }]
   mueve: [centro: { lat: number; lng: number; zoom: number; distritoId: string | null }]
+  listo: []
 }>()
 
 const el = ref<HTMLElement>()
@@ -368,6 +369,7 @@ onMounted(async () => {
   cargarBarrios()
 
   if (props.estado) pintarTodo(props.estado)
+  emit('listo')
 })
 
 function pintarTodo(e: Estado) {
@@ -404,30 +406,6 @@ onBeforeUnmount(() => mapa?.remove())
 }
 @keyframes entra-marca {
   from { transform: scale(0.6); opacity: 0; }
-}
-
-/* Aviso de vecino en ruta: rombo de señal vial */
-.senal-vial {
-  display: grid;
-  place-items: center;
-  width: 38px;
-  height: 38px;
-  color: #111;
-  position: relative;
-  transition: opacity 260ms var(--ease);
-}
-.senal-vial::before {
-  content: '';
-  position: absolute;
-  inset: 6px;
-  background: var(--vial);
-  border: 2.5px solid #111;
-  border-radius: 4px;
-  transform: rotate(45deg);
-  box-shadow: 0 2px 6px rgb(0 0 0 / 0.3);
-}
-.senal-vial svg {
-  position: relative;
 }
 
 /* Punto de riesgo conocido: rombo blanco punteado */

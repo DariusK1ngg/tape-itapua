@@ -2,6 +2,7 @@
 import type { RutaPublica } from '#shared/tipos'
 import { NOMBRE_TIPO_RUTA } from '#shared/tipos'
 import { haceTexto } from '#shared/reglas'
+import { resumirZona, textoCompartirZona } from '#shared/resumen'
 import { ICONO_RUTA } from '~/utils/iconos'
 
 const abierto = defineModel<boolean>('abierto', { required: true })
@@ -16,6 +17,15 @@ const lista = computed(() =>
     .filter((r) => alcance.value === 'todo' || r.d === props.distritoId)
     .sort((a, b) => +new Date(b.actualizado) - +new Date(a.actualizado)),
 )
+const { estado } = useEstado()
+const sitio = useRuntimeConfig().public.siteUrl
+const url = computed(() => `${sitio}/d/${props.distritoId}`)
+const textoCompartir = computed(() => {
+  const d = distritoPorId(props.distritoId)
+  if (!d || !estado.value) return url.value
+  const r = resumirZona(estado.value, { tipo: 'distrito', id: d.id, nombre: d.nombre, distrito: d.nombre, distritoId: d.id }, new Map(), ahora.value)
+  return textoCompartirZona(r, url.value, ahora.value)
+})
 const alcanceTexto = computed({ get: () => alcance.value as string, set: (v) => (alcance.value = v as 'distrito' | 'todo') })
 </script>
 
@@ -47,6 +57,9 @@ const alcanceTexto = computed({ get: () => alcance.value as string, set: (v) => 
       Sin reportes recientes de rutas o caminos en {{ alcance === 'todo' ? 'Itapúa' : nombre }}.
       <strong>No quiere decir que estén libres.</strong>
     </p>
+    <template #pie>
+      <Compartir v-if="distritoId" :texto="textoCompartir" :url="url" :etiqueta="`Compartir ${nombre}`" />
+    </template>
   </Hoja>
 </template>
 

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { aCsv, aGeoJson } from '#shared/datos'
 import { aplicarVotoAyuda, AYUDA, contarEnvio, denunciarVehiculo, HORA, renovarVehiculo, VEHICULO, vehiculoVisible } from '#shared/reglas'
 import { ayudaSchema, telefonoSchema, vehiculoSchema } from '#shared/esquemas'
 
@@ -89,5 +90,29 @@ describe('límite de envíos', () => {
     const b = contarEnvio(a, new Date('2026-12-14T15:00:50Z'), 60)
     const c = contarEnvio(b, new Date('2026-12-14T15:01:01Z'), 60)
     expect(c.cuenta).toBe(1)
+  })
+})
+
+describe('datos abiertos', () => {
+  const vehiculo = { id: 1, tipo: 'lancha', capacidad: '6', zona: 'Costanera', distritos: ['0701'], horario: 'día', contacto: 'whatsapp',
+    telefono: '0981555444', dispositivo: 'abc-secreto-1234567890', ip_hash: 'iphash', lat: -27.34, lng: -55.87, verificado: false, creado: 'x', vence: 'y' }
+
+  it('el CSV de vehículos no incluye teléfono, celular ni IP', () => {
+    const csv = aCsv('vehiculos', [vehiculo])
+    expect(csv).not.toContain('0981555444')
+    expect(csv).not.toContain('abc-secreto')
+    expect(csv).not.toContain('iphash')
+    expect(csv.startsWith('\uFEFFid;tipo;')).toBe(true)
+  })
+
+  it('el GeoJSON tampoco', () => {
+    const json = JSON.stringify(aGeoJson('vehiculos', [vehiculo]))
+    expect(json).not.toContain('0981555444')
+    expect(json).not.toContain('abc-secreto')
+  })
+
+  it('escapa punto y coma y comillas en el CSV', () => {
+    const csv = aCsv('rutas', [{ id: 1, tipo: 'agua', comentario: 'cortado; "no pasa"', lat: 1, lng: 2 }])
+    expect(csv).toContain('"cortado; ""no pasa"""')
   })
 })

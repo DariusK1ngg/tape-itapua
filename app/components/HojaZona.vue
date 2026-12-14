@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { PhCaretDown } from '@phosphor-icons/vue'
 import { haceTexto } from '#shared/reglas'
+import { resumirZona, textoCompartirZona } from '#shared/resumen'
 import type { HogarPublico } from '#shared/tipos'
 import { COLOR_SEMAFORO, semaforoPorZona, VENTANA_HORAS } from '~/utils/semaforo'
 
@@ -9,6 +10,17 @@ const props = defineProps<{ zona: { tipo: 'barrio' | 'distrito'; id: string; nom
 const emit = defineEmits<{ reportar: [] }>()
 const ahora = useAhora()
 const verCalculo = ref(false)
+const { estado } = useEstado()
+const sitio = useRuntimeConfig().public.siteUrl
+const url = computed(() => (props.zona ? `${sitio}/${props.zona.tipo === 'barrio' ? 'b' : 'd'}/${props.zona.id}` : sitio))
+const textoCompartir = computed(() => {
+  const z = props.zona
+  if (!z || !estado.value) return url.value
+  const distritoId = z.id.slice(0, 4)
+  const nombreDistrito = distritoPorId(distritoId)?.nombre ?? 'Itapúa'
+  const r = resumirZona(estado.value, { tipo: z.tipo, id: z.id, nombre: z.nombre, distrito: nombreDistrito, distritoId }, new Map(), ahora.value)
+  return textoCompartirZona(r, url.value, ahora.value)
+})
 
 const resultado = computed(() => {
   if (!props.zona) return null
@@ -51,6 +63,7 @@ const TEXTO = {
       </div>
 
       <button type="button" class="btn btn-tinta" @click="emit('reportar')">Contar cómo está mi casa</button>
+      <Compartir :texto="textoCompartir" :url="url" />
 
       <button type="button" class="zona-calculo-btn" :aria-expanded="verCalculo" @click="verCalculo = !verCalculo">
         Cómo se calcula el color
@@ -91,14 +104,6 @@ const TEXTO = {
 }
 .zona-estado .secundario {
   font-size: 15px;
-}
-.zona-punto {
-  flex: none;
-  width: 18px;
-  height: 18px;
-  margin-top: 3px;
-  border-radius: 50%;
-  background: var(--c);
 }
 .zona-barras {
   display: grid;

@@ -28,7 +28,7 @@ const emit = defineEmits<{ actualizar: [] }>()
         </p>
         <p>
           Límites de distritos, barrios y localidades: INE, Censo 2022. Mapa: © OpenStreetMap y CARTO.
-          Datos de los reportes: CC BY 4.0. Código: MIT.
+          Datos de los reportes: CC BY 4.0, para descargar en <NuxtLink to="/datos">datos abiertos</NuxtLink>. Código: MIT.
         </p>
       </div>
     </div>

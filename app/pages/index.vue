@@ -158,6 +158,26 @@ function alUnir() {
 }
 watch(aviso, (a) => a && setTimeout(() => (aviso.value = null), 4500))
 
+// Enlaces compartidos: /?d=0701 abre el distrito y /?t=12 abre ese aviso de ruta
+const ruta = useRoute()
+function abrirDesdeEnlace() {
+  const d = distritoPorId(String(ruta.query.d ?? ''))
+  if (d) irADistrito(d)
+  const t = Number(ruta.query.t)
+  if (!t) return
+  const parar = watch(
+    () => estado.value?.rutas,
+    (lista) => {
+      const r = lista?.find((x) => x.id === t)
+      if (!r) return
+      mapa.value?.irA(r.lat, r.lng, 16)
+      abrirRuta(r.id)
+      parar()
+    },
+    { immediate: true },
+  )
+}
+
 onMounted(async () => {
   iniciarEstado()
   iniciarEnvios()
@@ -197,6 +217,7 @@ useSeoMeta({
         @vehiculo="abrirVehiculos"
         @oficial="abrirOficial"
         @zona="abrirZona"
+        @listo="abrirDesdeEnlace"
         @mueve="alMover"
       />
     </ClientOnly>

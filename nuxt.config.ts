@@ -38,10 +38,19 @@ export default defineNuxtConfig({
 
   nitro: {
     preset: 'vercel',
-    serverAssets: [{ baseName: 'geo', dir: './server/geo' }],
+    serverAssets: [
+      { baseName: 'geo', dir: './server/geo' },
+      { baseName: 'fuentes', dir: './server/fuentes' },
+    ],
+    // Binario nativo: se copia tal cual en la función de Vercel
+    externals: { external: ['@resvg/resvg-js'] },
   },
 
   routeRules: {
+    // Páginas para compartir: Vercel las guarda 60 s y las rehace en segundo plano
+    '/d/**': { isr: 60 },
+    '/b/**': { isr: 60 },
+    '/t/**': { isr: 60 },
     '/geo/**': { headers: { 'cache-control': 'public, max-age=86400, stale-while-revalidate=604800' } },
     '/fonts/**': { headers: { 'cache-control': 'public, max-age=31536000, immutable' } },
   },
