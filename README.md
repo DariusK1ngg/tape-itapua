@@ -2,7 +2,7 @@
 
 Mapa ciudadano de emergencias del departamento de Itapúa. Los vecinos avisan cómo están las rutas, caminos y puentes, y cómo están sus casas (luz, agua, señal, agua adentro). Todo se ve en un mapa que se actualiza solo.
 
-**https://tape-itapua.vercel.app**
+**https://tapeitapua.site**
 
 Es una iniciativa independiente, **no es un sitio oficial y no reemplaza al 911**.
 
@@ -73,7 +73,7 @@ npm install
 5. **Create new project** y esperar a que diga *Healthy*.
 6. **Realtime → Settings**: apagar **Allow public access to channels** y guardar. Así solo funcionan los canales privados.
 7. **Authentication → Sign In / Providers**: apagar **Allow new users to sign up** y guardar (solo entran los moderadores que se creen a mano).
-8. **Authentication → URL Configuration**: Site URL `https://tape-itapua.vercel.app` y en Redirect URLs agregar `https://tape-itapua.vercel.app/**` y `http://localhost:3000/**`.
+8. **Authentication → URL Configuration**: Site URL `https://tapeitapua.site` y en Redirect URLs agregar `https://tapeitapua.site/**`, `https://tape-itapua.vercel.app/**` y `http://localhost:3000/**`.
 
 ### 3. GitHub
 
@@ -91,6 +91,22 @@ git push -u origin main
 
 1. En https://vercel.com/new, importar el repo `tape-itapua`. Vercel detecta Nuxt solo. Tocar **Deploy**.
 2. En **Settings → Domains** verificar que esté `tape-itapua.vercel.app`.
+3. Agregar el dominio propio (ver [Dominio propio](#dominio-propio)).
+
+### Dominio propio
+
+El dominio es `tapeitapua.site`, comprado en Hostinger. La web sigue corriendo en Vercel; Hostinger solo maneja el DNS.
+
+1. Vercel → proyecto `tape-itapua` → **Settings → Domains → Add Domain**: escribir `tapeitapua.site` y elegir la opción recomendada (agrega también `www.tapeitapua.site` redirigiendo al dominio sin www).
+2. Vercel muestra los registros que hay que cargar. Anotarlos tal cual.
+3. Hostinger → **Dominios → tapeitapua.site → DNS / Nameservers → Administrar registros DNS**:
+   - Borrar los registros `A` de `@` y el `CNAME` de `www` que Hostinger crea por defecto (apuntan a su hosting y chocan con Vercel).
+   - Agregar `A` · nombre `@` · valor: la IP que muestra Vercel (suele ser `76.76.21.21`).
+   - Agregar `CNAME` · nombre `www` · valor: el que muestra Vercel (suele ser `cname.vercel-dns.com`).
+4. Esperar a que Vercel marque los dos como *Valid Configuration*. Suele tardar minutos, a veces hasta unas horas. El certificado HTTPS lo saca Vercel solo.
+5. En **Settings → Domains**, editar `tape-itapua.vercel.app` y ponerle **Redirect to** `tapeitapua.site` (308), así los enlaces viejos siguen funcionando.
+6. En **Settings → Environment Variables** (Production): `NUXT_PUBLIC_SITE_URL=https://tapeitapua.site`. Hacer **Redeploy** para que las páginas para compartir y las imágenes de vista previa usen el dominio nuevo.
+7. Supabase → **Authentication → URL Configuration**: Site URL `https://tapeitapua.site` y Redirect URL `https://tapeitapua.site/**` (sin esto, el enlace por correo del panel manda a la URL vieja).
 
 ### 5. Conectar Supabase con Vercel
 
@@ -154,7 +170,7 @@ insert into roles (usuario_id, rol)
 select id, 'moderador' from auth.users where email = 'correo@ejemplo.com';
 ```
 
-3. La primera vez, esa persona abre la invitación que le llegó o entra a https://tape-itapua.vercel.app/panel, escribe su correo y toca **Mandarme un enlace por correo**.
+3. La primera vez, esa persona abre la invitación que le llegó o entra a https://tapeitapua.site/panel, escribe su correo y toca **Mandarme un enlace por correo**.
 4. Ya adentro del panel, arriba de **Para revisar**, le aparece un recuadro para poner una contraseña (entre 8 y 30 caracteres, al menos 1 mayúscula, 2 minúsculas, 1 número y 1 símbolo de `. - _ $ % # + ! * ? =`, sin espacios, Ñ ni acentos). A partir de ahí entra directo con correo y contraseña, sin depender del límite de envíos de correo de Supabase.
 5. Si el correo de Supabase está al límite, se puede cargar una contraseña temporal por SQL en `auth.users` marcando `debe_cambiar_clave: true` en `raw_user_meta_data`: al entrar con esa clave, el panel obliga a cambiarla antes de mostrar nada.
 6. Si alguien se olvida la contraseña, usa **Mandarme un enlace por correo** para volver a entrar y cargar una nueva. También se puede cambiar en cualquier momento desde **Cambiar contraseña** dentro del panel.

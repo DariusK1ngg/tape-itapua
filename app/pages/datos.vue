@@ -24,7 +24,7 @@ const NOMBRE: Record<Conjunto, string> = {
   vehiculos: 'Vehículos voluntarios', oficiales: 'Avisos oficiales', riesgo: 'Puntos de riesgo',
 }
 const conjuntos = Object.keys(COLUMNAS) as Conjunto[]
-const cita = 'Tape Itapúa (tape-itapua.vercel.app), CC BY 4.0'
+const cita = 'Tape Itapúa (tapeitapua.site), CC BY 4.0'
 const copiado = ref(false)
 async function copiarCita() {
   try {
