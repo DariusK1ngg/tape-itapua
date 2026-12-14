@@ -205,10 +205,11 @@ useSeoMeta({
         </button>
 
         <div class="acciones">
-          <button type="button" class="btn btn-vial emergencia" @click="verEmergencia = true">
+          <!-- Antes de que cargue el JS funciona como llamada directa al 911 -->
+          <a href="tel:911" class="btn btn-vial emergencia" role="button" aria-haspopup="dialog" @click.prevent="verEmergencia = true">
             <PhPhoneCall :size="22" aria-hidden="true" />
             <span>Emergencia</span>
-          </button>
+          </a>
           <button type="button" class="redondo" aria-label="Mostrar mi ubicación" @click="ubicarme">
             <PhCrosshair :size="22" />
           </button>
@@ -371,6 +372,7 @@ useSeoMeta({
 }
 .emergencia {
   padding: 0 16px;
+  text-decoration: none;
   box-shadow: var(--sombra);
 }
 .redondo {
