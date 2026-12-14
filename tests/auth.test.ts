@@ -1,0 +1,47 @@
+import { describe, expect, it } from 'vitest'
+import {
+  codigoErrorAuth,
+  LARGO_MINIMO_CLAVE,
+  MENSAJE_LIMITE_CORREO,
+  mensajeErrorClave,
+  mensajeErrorEnlace,
+  mensajeErrorIngreso,
+  validarClaveNueva,
+} from '../app/utils/auth'
+
+describe('autenticación del panel', () => {
+  it('extrae error_code de GoTrue sin exponer texto crudo', () => {
+    expect(codigoErrorAuth({ data: { error_code: 'invalid_credentials', msg: 'Invalid login credentials' } })).toBe('invalid_credentials')
+    expect(codigoErrorAuth({ data: { error: 'invalid_grant' } })).toBe('invalid_grant')
+    expect(codigoErrorAuth(new Error('network'))).toBeNull()
+  })
+
+  it('traduce los errores de ingreso con contraseña', () => {
+    expect(mensajeErrorIngreso('invalid_credentials')).toBe('El correo o la contraseña no coinciden.')
+    expect(mensajeErrorIngreso('invalid_grant')).toBe('El correo o la contraseña no coinciden.')
+    expect(mensajeErrorIngreso('over_request_rate_limit')).toBe('Demasiados intentos. Esperá unos minutos.')
+    expect(mensajeErrorIngreso('over_email_send_rate_limit')).toBe(MENSAJE_LIMITE_CORREO)
+    expect(mensajeErrorIngreso('unexpected_failure')).not.toContain('unexpected_failure')
+    expect(mensajeErrorIngreso(null)).toBe('No se pudo entrar. Revisá los datos o probá en un rato.')
+  })
+
+  it('traduce los errores del enlace al correo', () => {
+    expect(mensajeErrorEnlace('over_email_send_rate_limit')).toBe(MENSAJE_LIMITE_CORREO)
+    expect(mensajeErrorEnlace('over_request_rate_limit')).toBe('Demasiados intentos. Esperá unos minutos.')
+    expect(mensajeErrorEnlace('otp_disabled')).toBe('Ese correo no tiene permiso de moderación.')
+    expect(mensajeErrorEnlace('otra_cosa')).not.toContain('otra_cosa')
+  })
+
+  it('valida la contraseña nueva en el cliente', () => {
+    expect(validarClaveNueva('123456789', '123456789')).toContain(String(LARGO_MINIMO_CLAVE))
+    expect(validarClaveNueva('abcdefghij', 'abcdefghik')).toBe('Las contraseñas no coinciden.')
+    expect(validarClaveNueva('abcdefghij', 'abcdefghij')).toBeNull()
+  })
+
+  it('traduce los errores al guardar contraseña', () => {
+    expect(mensajeErrorClave('reauthentication_needed')).toBe('Volvé a entrar con el enlace y probá de nuevo.')
+    expect(mensajeErrorClave('weak_password')).toContain('10')
+    expect(mensajeErrorClave('same_password')).toContain('distinta')
+    expect(mensajeErrorClave('internal_error')).not.toContain('internal_error')
+  })
+})

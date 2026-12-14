@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import {
-  PhArrowClockwise, PhClockCounterClockwise, PhMapPin, PhMegaphone, PhPhoneCall, PhSignOut, PhTray,
+  PhArrowClockwise, PhClockCounterClockwise, PhEye, PhEyeSlash, PhKey, PhMapPin, PhMegaphone, PhPhoneCall, PhSignOut, PhTray,
 } from '@phosphor-icons/vue'
 import { haceTexto } from '#shared/reglas'
 import { NOMBRE_TIPO_AYUDA, NOMBRE_TIPO_OFICIAL, NOMBRE_TIPO_RUTA, NOMBRE_TIPO_VEHICULO } from '#shared/tipos'
 import { FUENTES_OFICIALES, TIPOS_OFICIAL, type TipoAyuda, type TipoOficial, type TipoRuta, type TipoVehiculo } from '#shared/constantes'
+import { mensajeErrorClave, mensajeErrorEnlace, mensajeErrorIngreso, validarClaveNueva } from '~/utils/auth'
 import { DISTRITOS } from '~/utils/distritos'
 import { ICONO_OFICIAL, ICONO_RUTA } from '~/utils/iconos'
 
@@ -31,12 +32,15 @@ interface FotoMod {
 type Objeto = 'vehiculo' | 'ruta' | 'ayuda' | 'riesgo' | 'oficial' | 'foto'
 type Seccion = 'revisar' | 'publicar' | 'mapa' | 'registro'
 
-const { sesion, cargar, pedirEnlace, api, salir } = useSesion()
+const { sesion, conClave, cargar, pedirEnlace, entrarConClave, ponerClave, api, salir } = useSesion()
 const ahora = useAhora()
 const yo = ref<{ email: string; rol: string } | null>(null)
 const cola = ref<Cola | null>(null)
 const cargando = ref(false)
 const email = ref('')
+const claveIngreso = ref('')
+const verClaveIngreso = ref(false)
+const inputEmail = ref<HTMLInputElement | null>(null)
 const enlaceEnviado = ref(false)
 const error = ref<string | null>(null)
 const seccion = ref<Seccion>('revisar')
@@ -101,29 +105,97 @@ async function refrescar() {
   }
 }
 
-// Supabase limita cuántos correos salen por hora: un segundo toque no tiene que mandar otro
+const entrando = ref(false)
 const pidiendo = ref(false)
+const enviando = computed(() => entrando.value || pidiendo.value)
+
 async function entrar() {
-  if (pidiendo.value) return
+  if (enviando.value) return
   error.value = null
+  entrando.value = true
+  try {
+    const r = await entrarConClave(email.value.trim(), claveIngreso.value)
+    if (!r.ok) {
+      error.value = mensajeErrorIngreso(r.error_code)
+      return
+    }
+    claveIngreso.value = ''
+    verClaveIngreso.value = false
+    await refrescar()
+  } finally {
+    entrando.value = false
+  }
+}
+
+async function mandarEnlace() {
+  if (enviando.value) return
+  error.value = null
+  const correo = email.value.trim()
+  if (!correo || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) {
+    error.value = 'Escribí tu correo arriba para mandarte el enlace.'
+    inputEmail.value?.focus()
+    return
+  }
   pidiendo.value = true
   try {
-    await pedirEnlace(email.value.trim())
+    const r = await pedirEnlace(correo)
+    if (!r.ok) {
+      error.value = mensajeErrorEnlace(r.error_code)
+      return
+    }
     enlaceEnviado.value = true
-  } catch (e) {
-    const datos = (e as { data?: { error_code?: string; msg?: string } }).data
-    const codigo = datos?.error_code
-    error.value =
-      codigo === 'over_email_send_rate_limit'
-        ? 'Ya salieron varios enlaces en la última hora y el correo está en pausa. Buscá el último que te llegó (mirá también en spam); si no hay ninguno, probá de nuevo en una hora.'
-        : codigo === 'over_request_rate_limit'
-          ? 'Esperá un minuto antes de pedir otro enlace.'
-          : codigo === 'otp_disabled'
-            ? 'Ese correo no tiene permiso de moderación.'
-            : 'No se pudo mandar el enlace. Revisá el correo o probá en un rato.'
-    console.warn(datos?.msg ?? mensajeDe(e))
   } finally {
     pidiendo.value = false
+  }
+}
+
+const editandoClave = ref(false)
+const nuevaClave = ref('')
+const repetirClave = ref('')
+const verClaveNueva = ref(false)
+const guardandoClave = ref(false)
+const errorClave = ref<string | null>(null)
+const inputClaveNueva = ref<HTMLInputElement | null>(null)
+const mostrarRecuadroClave = computed(() => editandoClave.value || (!conClave.value && seccion.value === 'revisar'))
+
+function abrirCambioClave() {
+  errorClave.value = null
+  editandoClave.value = conClave.value ? !editandoClave.value : true
+  if (mostrarRecuadroClave.value) {
+    const reducir = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    window.scrollTo({ top: 0, behavior: reducir ? 'auto' : 'smooth' })
+    nextTick(() => inputClaveNueva.value?.focus())
+  }
+}
+
+function cerrarCambioClave() {
+  editandoClave.value = false
+  errorClave.value = null
+  nuevaClave.value = ''
+  repetirClave.value = ''
+  verClaveNueva.value = false
+}
+
+async function guardarClave() {
+  if (guardandoClave.value) return
+  errorClave.value = null
+  const fallo = validarClaveNueva(nuevaClave.value, repetirClave.value)
+  if (fallo) {
+    errorClave.value = fallo
+    return
+  }
+  guardandoClave.value = true
+  const yaTenia = conClave.value
+  try {
+    const r = await ponerClave(nuevaClave.value)
+    if (!r.ok) {
+      errorClave.value = mensajeErrorClave(r.error_code)
+      return
+    }
+    cerrarCambioClave()
+    avisar(yaTenia ? 'Contraseña actualizada.' : 'Contraseña guardada. La próxima vez entrás directo.')
+  } finally {
+    guardandoClave.value = false
   }
 }
 
@@ -236,6 +308,11 @@ const hora = (f: string) => new Date(f).toLocaleString('es-PY', { dateStyle: 'sh
 
 async function cerrarSesion() {
   await salir()
+  cerrarCambioClave()
+  claveIngreso.value = ''
+  verClaveIngreso.value = false
+  enlaceEnviado.value = false
+  error.value = null
   yo.value = null
   cola.value = null
 }
@@ -257,16 +334,46 @@ onMounted(async () => {
         </NuxtLink>
         <p v-if="error" class="aviso-error" role="alert">{{ error }}</p>
         <template v-if="!enlaceEnviado">
-          <p>Entrá con tu correo de moderación. Te llega un enlace y con eso alcanza, no hay contraseña.</p>
-          <form class="form" @submit.prevent="entrar">
+          <form class="form panel-entrar-form" @submit.prevent="entrar">
             <label class="grupo">
               <span class="etiqueta">Correo</span>
-              <input v-model="email" class="campo" type="email" required autocomplete="email" inputmode="email">
+              <input ref="inputEmail" v-model="email" class="campo" type="email" required autocomplete="email" inputmode="email">
             </label>
-            <button type="submit" class="btn btn-tinta" :disabled="pidiendo">{{ pidiendo ? 'Mandando…' : 'Mandarme el enlace' }}</button>
+            <div class="grupo">
+              <label class="etiqueta" for="panel-clave-ingreso">Contraseña</label>
+              <div class="campo-clave con-ojo">
+                <input
+                  id="panel-clave-ingreso"
+                  v-model="claveIngreso"
+                  class="campo"
+                  :type="verClaveIngreso ? 'text' : 'password'"
+                  required
+                  autocomplete="current-password"
+                >
+                <button
+                  type="button"
+                  class="campo-clave-ver"
+                  :aria-label="verClaveIngreso ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+                  :aria-pressed="verClaveIngreso"
+                  @click="verClaveIngreso = !verClaveIngreso"
+                >
+                  <component :is="verClaveIngreso ? PhEyeSlash : PhEye" :size="20" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+            <button type="submit" class="btn btn-tinta" :disabled="enviando">{{ entrando ? 'Entrando…' : 'Entrar' }}</button>
           </form>
+          <div class="panel-entrar-enlace">
+            <p class="secundario panel-entrar-nota">Para la primera vez o si te olvidaste la contraseña.</p>
+            <button type="button" class="btn btn-suave" :disabled="enviando" @click="mandarEnlace">
+              {{ pidiendo ? 'Mandando…' : 'Mandarme un enlace por correo' }}
+            </button>
+          </div>
         </template>
-        <p v-else>Listo. Abrí el correo en este mismo equipo y tocá el enlace. Si no llega en unos minutos, mirá en spam.</p>
+        <template v-else>
+          <p>Listo. Abrí el correo en este mismo equipo y tocá el enlace. Si no llega en unos minutos, mirá en spam.</p>
+          <button type="button" class="btn btn-suave" @click="enlaceEnviado = false; error = null">Volver al ingreso</button>
+        </template>
       </div>
     </main>
 
@@ -293,7 +400,14 @@ onMounted(async () => {
         <div class="panel-yo">
           <span>{{ yo.email }}</span>
           <span class="secundario">{{ yo.rol === 'admin' ? 'Administración' : 'Moderación' }}</span>
-          <button type="button" class="panel-salir" @click="cerrarSesion"><PhSignOut :size="18" aria-hidden="true" /> Salir</button>
+          <div class="panel-yo-acciones">
+            <button type="button" class="panel-salir" :aria-expanded="mostrarRecuadroClave" @click="abrirCambioClave">
+              <PhKey :size="18" aria-hidden="true" /> Cambiar contraseña
+            </button>
+            <button type="button" class="panel-salir" @click="cerrarSesion">
+              <PhSignOut :size="18" aria-hidden="true" /> Salir
+            </button>
+          </div>
         </div>
       </aside>
 
@@ -304,7 +418,14 @@ onMounted(async () => {
             <span class="cartel marca-tape">Tape</span>
             <span class="marca-lugar">Moderación</span>
           </NuxtLink>
-          <button type="button" class="panel-salir" @click="cerrarSesion"><PhSignOut :size="18" aria-hidden="true" /> Salir</button>
+          <div class="panel-movil-acciones">
+            <button type="button" class="panel-salir" :aria-expanded="mostrarRecuadroClave" aria-label="Cambiar contraseña" @click="abrirCambioClave">
+              <PhKey :size="18" aria-hidden="true" />
+              <span class="panel-clave-largo">Cambiar contraseña</span>
+              <span class="panel-clave-corto">Contraseña</span>
+            </button>
+            <button type="button" class="panel-salir" @click="cerrarSesion"><PhSignOut :size="18" aria-hidden="true" /> Salir</button>
+          </div>
         </div>
         <Pestanas
           v-model="seccionTexto"
@@ -321,6 +442,65 @@ onMounted(async () => {
 
       <main class="panel-cuerpo">
         <p v-if="error" class="aviso-error" role="alert">{{ error }}</p>
+
+        <Despliegue :abierto="mostrarRecuadroClave">
+          <div class="panel-clave-marco">
+            <section class="panel-clave" aria-labelledby="t-clave">
+              <h2 id="t-clave">{{ conClave ? 'Cambiar contraseña' : 'Poné una contraseña para entrar sin esperar el correo' }}</h2>
+              <p v-if="errorClave" class="aviso-error" role="alert">{{ errorClave }}</p>
+              <form class="panel-clave-form" novalidate @submit.prevent="guardarClave">
+                <input type="email" :value="yo.email" autocomplete="username" class="solo-lector" tabindex="-1" aria-hidden="true">
+                <div class="panel-dos">
+                  <div class="grupo">
+                    <label class="etiqueta" for="clave-nueva">Nueva contraseña</label>
+                    <div class="campo-clave con-ojo">
+                      <input
+                        id="clave-nueva"
+                        ref="inputClaveNueva"
+                        v-model="nuevaClave"
+                        class="campo"
+                        :type="verClaveNueva ? 'text' : 'password'"
+                        minlength="10"
+                        required
+                        autocomplete="new-password"
+                        placeholder="Mínimo 10 caracteres"
+                      >
+                      <button
+                        type="button"
+                        class="campo-clave-ver"
+                        :aria-label="verClaveNueva ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+                        :aria-pressed="verClaveNueva"
+                        @click="verClaveNueva = !verClaveNueva"
+                      >
+                        <component :is="verClaveNueva ? PhEyeSlash : PhEye" :size="20" aria-hidden="true" />
+                      </button>
+                    </div>
+                  </div>
+                  <div class="grupo">
+                    <label class="etiqueta" for="clave-repetir">Repetir contraseña</label>
+                    <input
+                      id="clave-repetir"
+                      v-model="repetirClave"
+                      class="campo"
+                      :type="verClaveNueva ? 'text' : 'password'"
+                      minlength="10"
+                      required
+                      autocomplete="new-password"
+                    >
+                  </div>
+                </div>
+                <div class="panel-clave-acciones">
+                  <button type="submit" class="btn btn-tinta" :disabled="guardandoClave">
+                    {{ guardandoClave ? 'Guardando…' : 'Guardar contraseña' }}
+                  </button>
+                  <button v-if="editandoClave" type="button" class="btn btn-suave" :disabled="guardandoClave" @click="cerrarCambioClave">
+                    Cancelar
+                  </button>
+                </div>
+              </form>
+            </section>
+          </div>
+        </Despliegue>
 
         <section v-if="seccion === 'revisar'" class="panel-seccion" aria-labelledby="t-revisar">
           <div class="panel-titulo">
@@ -585,6 +765,45 @@ onMounted(async () => {
 .panel-entrar-tarjeta p {
   margin: 0;
 }
+.panel-entrar-form {
+  gap: 18px;
+}
+.panel-entrar-enlace {
+  display: grid;
+  gap: 10px;
+  padding-top: 18px;
+  box-shadow: inset 0 1px 0 var(--fondo-2);
+}
+.panel-entrar-nota {
+  font-size: 14px;
+}
+.panel-entrar-enlace .btn {
+  width: 100%;
+  font-size: 16px;
+}
+.campo-clave {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.campo-clave.con-ojo .campo {
+  padding-right: 52px;
+}
+.campo-clave-ver {
+  position: absolute;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  color: var(--tinta-suave);
+  transition: background-color var(--t-corta) var(--ease), color var(--t-corta) var(--ease);
+}
+.campo-clave-ver:hover {
+  background: var(--fondo-3);
+  color: var(--tinta);
+}
 
 .panel-lado {
   display: none;
@@ -604,7 +823,25 @@ onMounted(async () => {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 8px;
   padding: 0 4px;
+}
+.panel-movil-acciones {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+.panel-clave-largo {
+  display: none;
+}
+@media (min-width: 520px) {
+  .panel-clave-largo {
+    display: inline;
+  }
+  .panel-clave-corto {
+    display: none;
+  }
 }
 .panel-pestanas,
 .panel-capas {
@@ -633,8 +870,43 @@ onMounted(async () => {
   padding: 24px 16px calc(var(--abajo) + 96px);
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
+  gap: 0;
   align-content: start;
+}
+.panel-cuerpo > .aviso-error {
+  margin-bottom: 16px;
+}
+.panel-clave-marco {
+  padding-bottom: 18px;
+}
+.panel-clave {
+  display: grid;
+  gap: 16px;
+  padding: 20px clamp(18px, 3vw, 24px);
+  border-radius: var(--radio);
+  background: var(--superficie);
+}
+.panel-clave h2 {
+  margin: 0;
+  font-size: 19px;
+  line-height: 1.3;
+}
+.panel-clave .aviso-error {
+  margin: 0;
+}
+.panel-clave-form {
+  display: grid;
+  gap: 16px;
+}
+.panel-clave-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.panel-clave-acciones .btn {
+  min-height: 48px;
+  font-size: 15px;
+  padding: 0 20px;
 }
 .panel-seccion {
   display: grid;
@@ -950,9 +1222,14 @@ onMounted(async () => {
     font-size: 14px;
     overflow-wrap: anywhere;
   }
-  .panel-yo .panel-salir {
-    justify-self: start;
+  .panel-yo-acciones {
+    display: grid;
+    gap: 2px;
+    justify-items: start;
     margin: 8px 0 0 -10px;
+  }
+  .panel-yo .panel-salir {
+    margin: 0;
   }
   .panel-cuerpo {
     padding: 40px clamp(24px, 4vw, 56px) 96px;
