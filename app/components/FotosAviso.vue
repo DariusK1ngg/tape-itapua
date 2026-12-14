@@ -30,7 +30,7 @@ function mover(paso: number) {
           <DialogOverlay class="visor-velo" />
         </Transition>
         <Transition name="visor" appear>
-          <DialogContent class="visor" @keydown.left="mover(-1)" @keydown.right="mover(1)">
+          <DialogContent class="visor" @click.self="abierta = null" @keydown.left="mover(-1)" @keydown.right="mover(1)">
             <DialogTitle class="solo-lector">{{ titulo }}</DialogTitle>
             <DialogDescription class="solo-lector">Foto {{ (abierta ?? 0) + 1 }} de {{ ids.length }}</DialogDescription>
             <img v-if="abierta !== null" :src="src(ids[abierta]!)" :alt="`${titulo}, foto ${abierta + 1}`" class="visor-img">
