@@ -31,6 +31,7 @@ export default defineEventHandler(async (event) => {
   const ahora = Date.now()
   const pedido = q.data.desde ? new Date(q.data.desde).getTime() : ahora - 48 * HORA
   const desde = new Date(Math.max(pedido, ahora - 31 * 24 * HORA))
+  const desdeIso = desde.toISOString()
   const distrito = q.data.distrito ?? null
   const conjunto = nombre as Conjunto
   const { sql } = usarDb()
@@ -39,32 +40,32 @@ export default defineEventHandler(async (event) => {
   if (conjunto === 'rutas') {
     filas = limpiar(await sql`
       select id, tipo, lat, lng, distrito_id as distrito, comentario, creado, actualizado, vence, confirmaciones, libres, cerrado
-      from reportes_ruta where not oculto and creado >= ${desde} and (${distrito}::text is null or distrito_id = ${distrito})
+      from reportes_ruta where not oculto and creado >= ${desdeIso}::timestamptz and (${distrito}::text is null or distrito_id = ${distrito})
       order by creado desc limit 50000`)
   } else if (conjunto === 'hogares') {
     // ~100 m: nunca la ubicación guardada
     filas = limpiar(await sql`
       select id, creado, round(lat::numeric, 3)::float as lat, round(lng::numeric, 3)::float as lng, distrito_id as distrito,
         barrio_id as barrio, luz, luz_desde, agua, agua_casa, senal, operadora
-      from reportes_hogar where not oculto and creado >= ${desde} and (${distrito}::text is null or distrito_id = ${distrito})
+      from reportes_hogar where not oculto and creado >= ${desdeIso}::timestamptz and (${distrito}::text is null or distrito_id = ${distrito})
       order by creado desc limit 50000`)
   } else if (conjunto === 'ayuda') {
     filas = limpiar(await sql`
       select id, nombre, tipos::text[] as tipos, detalle, horario, lat, lng, distrito_id as distrito, oficial, fuente,
         fuente_url, creado, vence
-      from puntos_ayuda where not oculto and vence >= ${desde} and (${distrito}::text is null or distrito_id = ${distrito})
+      from puntos_ayuda where not oculto and vence >= ${desdeIso}::timestamptz and (${distrito}::text is null or distrito_id = ${distrito})
       order by creado desc limit 50000`)
   } else if (conjunto === 'vehiculos') {
     filas = limpiar(await sql`
       select id, tipo, capacidad, zona, distritos, horario, contacto, round(lat::numeric, 2)::float as lat,
         round(lng::numeric, 2)::float as lng, verificado, creado, vence
-      from vehiculos where not oculto and not en_revision and vence >= ${desde}
+      from vehiculos where not oculto and not en_revision and vence >= ${desdeIso}::timestamptz
         and (${distrito}::text is null or ${distrito} = any(distritos))
       order by creado desc limit 50000`)
   } else if (conjunto === 'oficiales') {
     filas = limpiar(await sql`
       select id, tipo, titulo, detalle, fuente, fuente_url, lat, lng, distrito_id as distrito, creado, vigente_hasta
-      from avisos_oficiales where activo and vigente_hasta >= ${desde} and (${distrito}::text is null or distrito_id = ${distrito})
+      from avisos_oficiales where activo and vigente_hasta >= ${desdeIso}::timestamptz and (${distrito}::text is null or distrito_id = ${distrito})
       order by creado desc limit 50000`)
   } else if (conjunto === 'riesgo') {
     filas = limpiar(await sql`
