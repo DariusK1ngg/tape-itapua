@@ -135,7 +135,7 @@ defineProps<{ titulo: string; tituloOculto?: boolean; descripcion?: string; anch
   .hoja {
     left: 16px;
     right: auto;
-    top: 88px;
+    top: 16px;
     bottom: 16px;
     width: 420px;
     max-height: none;
