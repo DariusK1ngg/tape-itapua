@@ -17,14 +17,14 @@ export default defineEventHandler(async (event) => {
       order by creado limit 50`
   const riesgo = await sql`select id, nombre, detalle, lat, lng, fuente, a_verificar as "aVerificar" from puntos_riesgo where activo order by a_verificar desc, id`
   const rutas = await sql`
-      select id, tipo, comentario, distrito_id as "distritoId", actualizado, confirmaciones, libres
+      select id, tipo, comentario, lat, lng, distrito_id as "distritoId", actualizado, confirmaciones, libres
       from reportes_ruta where vence > now() and not cerrado and not oculto order by actualizado desc limit 100`
   const ayuda = await sql`
-      select id, nombre, tipos::text[] as tipos, detalle, oficial, distrito_id as "distritoId", vence
+      select id, nombre, tipos::text[] as tipos, detalle, oficial, lat, lng, distrito_id as "distritoId", vence
       from puntos_ayuda where vence > now() and not cerrado and not oculto order by oficial desc, vence limit 100`
   const oficiales = await sql`
-      select id, tipo, titulo, fuente, fuente_url as "fuenteUrl", vigente_hasta as "vigenteHasta"
+      select id, tipo, titulo, fuente, fuente_url as "fuenteUrl", lat, lng, distrito_id as "distritoId", vigente_hasta as "vigenteHasta"
       from avisos_oficiales where activo and vigente_hasta > now() order by creado desc`
-  const registro = await sql`select creado, accion, objeto, objeto_id as "objetoId", detalle from registro_moderacion order by creado desc limit 40`
+  const registro = await sql`select creado, accion, objeto, objeto_id as "objetoId", detalle from registro_moderacion order by creado desc limit 60`
   return { revision, sinVerificar, riesgo, rutas, ayuda, oficiales, registro }
 })

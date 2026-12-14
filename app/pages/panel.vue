@@ -1,8 +1,12 @@
 <script setup lang="ts">
+import {
+  PhArrowClockwise, PhClockCounterClockwise, PhMapPin, PhMegaphone, PhPhoneCall, PhSignOut, PhTray,
+} from '@phosphor-icons/vue'
 import { haceTexto } from '#shared/reglas'
 import { NOMBRE_TIPO_AYUDA, NOMBRE_TIPO_OFICIAL, NOMBRE_TIPO_RUTA, NOMBRE_TIPO_VEHICULO } from '#shared/tipos'
 import { FUENTES_OFICIALES, TIPOS_OFICIAL, type TipoAyuda, type TipoOficial, type TipoRuta, type TipoVehiculo } from '#shared/constantes'
 import { DISTRITOS } from '~/utils/distritos'
+import { ICONO_OFICIAL, ICONO_RUTA } from '~/utils/iconos'
 
 useHead({ title: 'Moderación · Tape Itapúa', meta: [{ name: 'robots', content: 'noindex' }] })
 
@@ -14,33 +18,70 @@ interface Cola {
   revision: VehiculoMod[]
   sinVerificar: VehiculoMod[]
   riesgo: { id: number; nombre: string; detalle: string; lat: number; lng: number; fuente: string; aVerificar: boolean }[]
-  rutas: { id: number; tipo: TipoRuta; comentario: string | null; distritoId: string | null; actualizado: string; confirmaciones: number; libres: number }[]
-  ayuda: { id: number; nombre: string; tipos: TipoAyuda[]; detalle: string | null; oficial: boolean; distritoId: string | null }[]
-  oficiales: { id: number; tipo: TipoOficial; titulo: string; fuente: string; fuenteUrl: string; vigenteHasta: string }[]
+  rutas: { id: number; tipo: TipoRuta; comentario: string | null; lat: number; lng: number; distritoId: string | null; actualizado: string; confirmaciones: number; libres: number }[]
+  ayuda: { id: number; nombre: string; tipos: TipoAyuda[]; detalle: string | null; oficial: boolean; lat: number; lng: number; distritoId: string | null }[]
+  oficiales: { id: number; tipo: TipoOficial; titulo: string; fuente: string; fuenteUrl: string; lat: number | null; lng: number | null; distritoId: string | null; vigenteHasta: string }[]
   registro: { creado: string; accion: string; objeto: string; objetoId: string; detalle: string | null }[]
 }
+type Objeto = 'vehiculo' | 'ruta' | 'ayuda' | 'riesgo' | 'oficial'
+type Seccion = 'revisar' | 'publicar' | 'mapa' | 'registro'
 
 const { sesion, cargar, pedirEnlace, api, salir } = useSesion()
 const ahora = useAhora()
 const yo = ref<{ email: string; rol: string } | null>(null)
 const cola = ref<Cola | null>(null)
+const cargando = ref(false)
 const email = ref('')
 const enlaceEnviado = ref(false)
 const error = ref<string | null>(null)
-const ocupado = ref<string | null>(null)
-const hecho = ref<string | null>(null)
+const seccion = ref<Seccion>('revisar')
+const seccionTexto = computed({ get: () => seccion.value as string, set: (v) => (seccion.value = v as Seccion) })
+const capa = ref<'rutas' | 'ayuda' | 'oficiales' | 'riesgo'>('rutas')
+const capaTexto = computed({ get: () => capa.value as string, set: (v) => (capa.value = v as typeof capa.value) })
 
 const MOTIVO: Record<string, string> = { cobra: 'Cobra por la ayuda', no_responde: 'No responde', otro: 'Otra cosa' }
 const mensajeDe = (e: unknown) => (e as { data?: { statusMessage?: string } }).data?.statusMessage ?? (e as Error).message
+const nombreDistrito = (id: string | null) => distritoPorId(id)?.nombre ?? 'Itapúa'
+const enMapa = (lat: number | null, lng: number | null) => (lat === null || lng === null ? null : `/?en=${lat},${lng}`)
+
+// Lo que se acaba de tocar desaparece al instante; si el servidor falla, vuelve
+const ocultos = reactive(new Set<string>())
+const resueltos = reactive(new Set<string>())
+const clave = (o: Objeto, id: number) => `${o}:${id}`
+
+const denuncias = computed(() => (cola.value?.revision ?? []).filter((v) => !ocultos.has(clave('vehiculo', v.id)) && !resueltos.has(clave('vehiculo', v.id))))
+const sinVerificar = computed(() => (cola.value?.sinVerificar ?? []).filter((v) => !ocultos.has(clave('vehiculo', v.id)) && !resueltos.has(clave('vehiculo', v.id))))
+const riesgoPendiente = computed(() => (cola.value?.riesgo ?? []).filter((p) => p.aVerificar && !ocultos.has(clave('riesgo', p.id)) && !resueltos.has(clave('riesgo', p.id))))
+const pendientes = computed(() => denuncias.value.length + sinVerificar.value.length + riesgoPendiente.value.length)
+const vigentes = computed(() => ({
+  rutas: (cola.value?.rutas ?? []).filter((x) => !ocultos.has(clave('ruta', x.id))),
+  ayuda: (cola.value?.ayuda ?? []).filter((x) => !ocultos.has(clave('ayuda', x.id))),
+  oficiales: (cola.value?.oficiales ?? []).filter((x) => !ocultos.has(clave('oficial', x.id))),
+  riesgo: (cola.value?.riesgo ?? []).filter((x) => !ocultos.has(clave('riesgo', x.id))),
+}))
+const totalVigentes = computed(() => vigentes.value.rutas.length + vigentes.value.ayuda.length + vigentes.value.oficiales.length)
+
+const tostada = ref<{ texto: string; deshacer?: () => void } | null>(null)
+let tTostada: ReturnType<typeof setTimeout> | undefined
+function avisar(texto: string, deshacer?: () => void) {
+  clearTimeout(tTostada)
+  tostada.value = { texto, deshacer }
+  tTostada = setTimeout(() => (tostada.value = null), 6000)
+}
 
 async function refrescar() {
   error.value = null
+  cargando.value = true
   try {
     yo.value = await api('/api/mod/yo')
     cola.value = await api<Cola>('/api/mod/cola')
+    ocultos.clear()
+    resueltos.clear()
   } catch (e) {
     yo.value = null
     error.value = sesion.value ? mensajeDe(e) : null
+  } finally {
+    cargando.value = false
   }
 }
 
@@ -55,75 +96,99 @@ async function entrar() {
   }
 }
 
-async function accion(objeto: string, id: number, que: string) {
-  const k = `${objeto}:${id}:${que}`
-  ocupado.value = k
+const TEXTO_HECHO: Record<string, string> = {
+  ocultar: 'Oculto del mapa.', restaurar: 'Publicado de nuevo.', verificar: 'Vehículo verificado.', confirmar: 'Ubicación confirmada.',
+}
+
+async function accion(objeto: Objeto, id: number, que: 'ocultar' | 'restaurar' | 'verificar' | 'confirmar') {
+  const k = clave(objeto, id)
+  const conjunto = que === 'ocultar' ? ocultos : resueltos
+  conjunto.add(k)
   try {
     await api('/api/mod/accion', { method: 'POST', body: { objeto, id, accion: que } })
-    hecho.value = k
-    setTimeout(() => (hecho.value = null), 1500)
-    await refrescar()
+    avisar(TEXTO_HECHO[que]!, que === 'ocultar' ? () => deshacer(objeto, id) : undefined)
   } catch (e) {
+    conjunto.delete(k)
     error.value = mensajeDe(e)
-  } finally {
-    ocupado.value = null
   }
 }
 
-function leerCoordenadas(texto: string) {
-  const m = texto.match(/(-?\d+[.,]\d+)\s*[,;\s]\s*(-?\d+[.,]\d+)/)
-  if (!m) return null
-  return { lat: Number(m[1]!.replace(',', '.')), lng: Number(m[2]!.replace(',', '.')) }
-}
-
-const aviso = reactive({ tipo: 'alerta' as TipoOficial, titulo: '', detalle: '', fuente: 'COE' as (typeof FUENTES_OFICIALES)[number], fuenteUrl: '', lugar: '', distritoId: '', horas: 24 })
-const albergue = reactive({ nombre: '', detalle: '', fuente: 'Municipalidad' as (typeof FUENTES_OFICIALES)[number], fuenteUrl: '', lugar: '' })
-const tipoOficialTexto = computed({ get: () => aviso.tipo as string, set: (v) => (aviso.tipo = v as TipoOficial) })
-
-async function publicarAviso() {
-  error.value = null
-  const c = aviso.lugar ? leerCoordenadas(aviso.lugar) : null
-  if (aviso.lugar && !c) return void (error.value = 'No entiendo la ubicación. Pegala como -27.33, -55.86')
-  ocupado.value = 'aviso'
+async function deshacer(objeto: Objeto, id: number) {
+  tostada.value = null
   try {
-    await api('/api/mod/oficial', {
-      method: 'POST',
-      body: {
-        tipo: aviso.tipo, titulo: aviso.titulo, detalle: aviso.detalle || undefined, fuente: aviso.fuente, fuenteUrl: aviso.fuenteUrl,
-        lat: c?.lat, lng: c?.lng, distritoId: aviso.distritoId || undefined, horasVigencia: aviso.horas,
-      },
-    })
-    Object.assign(aviso, { titulo: '', detalle: '', fuenteUrl: '', lugar: '' })
-    hecho.value = 'aviso'
-    setTimeout(() => (hecho.value = null), 1500)
-    await refrescar()
+    await api('/api/mod/accion', { method: 'POST', body: { objeto, id, accion: 'restaurar' } })
+    ocultos.delete(clave(objeto, id))
+    avisar('Listo, volvió al mapa.')
   } catch (e) {
     error.value = mensajeDe(e)
-  } finally {
-    ocupado.value = null
   }
 }
 
-async function publicarAlbergue() {
+// Publicar: aviso oficial o albergue, con el lugar marcado en el mapa
+const que = ref<'aviso' | 'albergue'>('aviso')
+const queTexto = computed({ get: () => que.value as string, set: (v) => (que.value = v as typeof que.value) })
+const punto = ref<{ lat: number; lng: number } | null>(null)
+const fuenteGuardada = import.meta.client ? (localStorage.getItem('tape:fuente') as (typeof FUENTES_OFICIALES)[number] | null) : null
+const form = reactive({
+  tipo: 'alerta' as TipoOficial,
+  titulo: '',
+  nombre: '',
+  detalle: '',
+  fuente: (fuenteGuardada && FUENTES_OFICIALES.includes(fuenteGuardada) ? fuenteGuardada : 'COE') as (typeof FUENTES_OFICIALES)[number],
+  fuenteUrl: '',
+  distritoId: '',
+  horas: '24',
+})
+// Los albergues van por la otra opción, que los pone como punto en el mapa
+const TIPOS_AVISO = TIPOS_OFICIAL.filter((t) => t !== 'albergue')
+const tipoTexto = computed({ get: () => form.tipo as string, set: (v) => (form.tipo = v as TipoOficial) })
+const VIGENCIA = [
+  { valor: '6', texto: '6 h' }, { valor: '12', texto: '12 h' }, { valor: '24', texto: '1 día' }, { valor: '72', texto: '3 días' }, { valor: '168', texto: '1 semana' },
+]
+const publicando = ref(false)
+const publicado = ref(false)
+watch(punto, (p) => {
+  if (p) form.distritoId = distritoEn(p.lat, p.lng)?.id ?? ''
+})
+watch(() => form.fuente, (f) => localStorage.setItem('tape:fuente', f))
+
+async function publicar() {
   error.value = null
-  const c = leerCoordenadas(albergue.lugar)
-  if (!c) return void (error.value = 'Falta la ubicación del albergue. Pegala como -27.33, -55.86')
-  ocupado.value = 'albergue'
+  if (que.value === 'albergue' && !punto.value) return void (error.value = 'Marcá en el mapa dónde queda el albergue.')
+  publicando.value = true
   try {
-    await api('/api/mod/albergue', {
-      method: 'POST',
-      body: { nombre: albergue.nombre, detalle: albergue.detalle || undefined, fuente: albergue.fuente, fuenteUrl: albergue.fuenteUrl, ...c },
-    })
-    Object.assign(albergue, { nombre: '', detalle: '', fuenteUrl: '', lugar: '' })
-    hecho.value = 'albergue'
-    setTimeout(() => (hecho.value = null), 1500)
-    await refrescar()
+    if (que.value === 'aviso') {
+      await api('/api/mod/oficial', {
+        method: 'POST',
+        body: {
+          tipo: form.tipo, titulo: form.titulo, detalle: form.detalle || undefined, fuente: form.fuente, fuenteUrl: form.fuenteUrl,
+          lat: punto.value?.lat, lng: punto.value?.lng, distritoId: form.distritoId || undefined, horasVigencia: Number(form.horas),
+        },
+      })
+    } else {
+      await api('/api/mod/albergue', {
+        method: 'POST',
+        body: { nombre: form.nombre, detalle: form.detalle || undefined, fuente: form.fuente, fuenteUrl: form.fuenteUrl, ...punto.value },
+      })
+    }
+    Object.assign(form, { titulo: '', nombre: '', detalle: '', fuenteUrl: '' })
+    punto.value = null
+    publicado.value = true
+    setTimeout(() => (publicado.value = false), 1800)
+    avisar(que.value === 'aviso' ? 'Aviso publicado. Ya se ve en el mapa.' : 'Albergue cargado. Ya se ve en el mapa.')
+    refrescar()
   } catch (e) {
     error.value = mensajeDe(e)
   } finally {
-    ocupado.value = null
+    publicando.value = false
   }
 }
+
+const VERBO: Record<string, string> = { ocultar: 'Ocultó', restaurar: 'Volvió a publicar', verificar: 'Verificó', confirmar: 'Confirmó', publicar: 'Publicó' }
+const COSA: Record<string, string> = {
+  vehiculo: 'el vehículo', ruta: 'el aviso de ruta', ayuda: 'el punto de ayuda', riesgo: 'el punto de riesgo', oficial: 'el aviso oficial', albergue: 'el albergue',
+}
+const hora = (f: string) => new Date(f).toLocaleString('es-PY', { dateStyle: 'short', timeStyle: 'short' })
 
 async function cerrarSesion() {
   await salir()
@@ -138,235 +203,685 @@ onMounted(async () => {
 </script>
 
 <template>
-  <main class="panel">
-    <header class="panel-cabeza">
-      <NuxtLink to="/" class="marca">
-        <span class="cartel marca-tape">Tape</span>
-        <span class="marca-lugar">Moderación</span>
-      </NuxtLink>
-      <button v-if="yo" type="button" class="btn btn-suave" @click="cerrarSesion">Salir</button>
-    </header>
+  <div class="panel" :class="{ 'panel-fuera': !yo }">
+    <!-- Sin sesión: una tarjeta sola en el medio -->
+    <main v-if="!yo" class="panel-entrar">
+      <div class="panel-entrar-tarjeta">
+        <NuxtLink to="/" class="marca publica-marca">
+          <span class="cartel marca-tape">Tape</span>
+          <span class="marca-lugar">Moderación</span>
+        </NuxtLink>
+        <p v-if="error" class="aviso-error" role="alert">{{ error }}</p>
+        <template v-if="!enlaceEnviado">
+          <p>Entrá con tu correo de moderación. Te llega un enlace y con eso alcanza, no hay contraseña.</p>
+          <form class="form" @submit.prevent="entrar">
+            <label class="grupo">
+              <span class="etiqueta">Correo</span>
+              <input v-model="email" class="campo" type="email" required autocomplete="email" inputmode="email">
+            </label>
+            <button type="submit" class="btn btn-tinta">Mandarme el enlace</button>
+          </form>
+        </template>
+        <p v-else>Listo. Abrí el correo en este mismo equipo y tocá el enlace. Si no llega en unos minutos, mirá en spam.</p>
+      </div>
+    </main>
 
-    <p v-if="error" class="aviso-error panel-error" role="alert">{{ error }}</p>
+    <template v-else>
+      <aside class="panel-lado">
+        <NuxtLink to="/" class="marca publica-marca">
+          <span class="cartel marca-tape">Tape</span>
+          <span class="marca-lugar">Moderación</span>
+        </NuxtLink>
+        <nav class="panel-nav" aria-label="Secciones del panel">
+          <button type="button" :aria-current="seccion === 'revisar' ? 'page' : undefined" @click="seccion = 'revisar'">
+            <PhTray :size="22" aria-hidden="true" /> Para revisar <span v-if="pendientes" class="panel-cuenta">{{ pendientes }}</span>
+          </button>
+          <button type="button" :aria-current="seccion === 'publicar' ? 'page' : undefined" @click="seccion = 'publicar'">
+            <PhMegaphone :size="22" aria-hidden="true" /> Publicar
+          </button>
+          <button type="button" :aria-current="seccion === 'mapa' ? 'page' : undefined" @click="seccion = 'mapa'">
+            <PhMapPin :size="22" aria-hidden="true" /> En el mapa <span class="panel-cuenta suave">{{ totalVigentes }}</span>
+          </button>
+          <button type="button" :aria-current="seccion === 'registro' ? 'page' : undefined" @click="seccion = 'registro'">
+            <PhClockCounterClockwise :size="22" aria-hidden="true" /> Registro
+          </button>
+        </nav>
+        <div class="panel-yo">
+          <span>{{ yo.email }}</span>
+          <span class="secundario">{{ yo.rol === 'admin' ? 'Administración' : 'Moderación' }}</span>
+          <button type="button" class="panel-salir" @click="cerrarSesion"><PhSignOut :size="18" aria-hidden="true" /> Salir</button>
+        </div>
+      </aside>
 
-    <section v-if="!yo" class="panel-entrar">
-      <template v-if="!enlaceEnviado">
-        <p>Entrá con tu correo de moderación. Te llega un enlace; no hace falta contraseña.</p>
-        <form class="form" @submit.prevent="entrar">
-          <label class="grupo">
-            <span class="etiqueta">Correo</span>
-            <input v-model="email" class="campo" type="email" required autocomplete="email" inputmode="email">
-          </label>
-          <button type="submit" class="btn btn-tinta">Mandarme el enlace</button>
-        </form>
-      </template>
-      <p v-else>Listo. Abrí el correo desde este mismo celular y tocá el enlace. Si no llega en unos minutos, mirá en spam.</p>
-    </section>
+      <!-- En el celular las secciones van como pestañas arriba -->
+      <div class="panel-movil">
+        <div class="panel-movil-barra">
+          <NuxtLink to="/" class="marca publica-marca">
+            <span class="cartel marca-tape">Tape</span>
+            <span class="marca-lugar">Moderación</span>
+          </NuxtLink>
+          <button type="button" class="panel-salir" @click="cerrarSesion"><PhSignOut :size="18" aria-hidden="true" /> Salir</button>
+        </div>
+        <Pestanas
+          v-model="seccionTexto"
+          class="panel-pestanas"
+          etiqueta="Secciones del panel"
+          :opciones="[
+            { valor: 'revisar', texto: pendientes ? `Revisar (${pendientes})` : 'Revisar' },
+            { valor: 'publicar', texto: 'Publicar' },
+            { valor: 'mapa', texto: 'En el mapa' },
+            { valor: 'registro', texto: 'Registro' },
+          ]"
+        />
+      </div>
 
-    <template v-else-if="cola">
-      <p class="secundario panel-yo">{{ yo.email }} · {{ yo.rol }}</p>
+      <main class="panel-cuerpo">
+        <p v-if="error" class="aviso-error" role="alert">{{ error }}</p>
 
-      <section class="panel-seccion">
-        <h2>Denuncias ({{ cola.revision.length }})</h2>
-        <p v-if="!cola.revision.length" class="secundario">No hay vehículos ocultos por denuncias.</p>
-        <article v-for="v in cola.revision" :key="v.id" class="panel-item">
-          <strong>{{ NOMBRE_TIPO_VEHICULO[v.tipo] }} · {{ v.denuncias }} denuncias</strong>
-          <span>{{ v.capacidad }} · {{ v.zona }}</span>
-          <ul class="panel-motivos">
-            <li v-for="(m, i) in v.motivos" :key="i">{{ MOTIVO[m.motivo] }}<template v-if="m.detalle">: “{{ m.detalle }}”</template> · {{ haceTexto(m.creado, ahora) }}</li>
-          </ul>
-          <a :href="`tel:${v.telefono}`" class="secundario">Llamar al voluntario: {{ v.telefono }}</a>
-          <div class="panel-botones">
-            <button type="button" class="btn btn-suave" :disabled="!!ocupado" @click="accion('vehiculo', v.id, 'restaurar')">Volver a publicar</button>
-            <button type="button" class="btn btn-tinta" :disabled="!!ocupado" @click="accion('vehiculo', v.id, 'ocultar')">Ocultar</button>
-          </div>
-        </article>
-      </section>
-
-      <section class="panel-seccion">
-        <h2>Vehículos sin verificar ({{ cola.sinVerificar.length }})</h2>
-        <p v-if="!cola.sinVerificar.length" class="secundario">Nada pendiente.</p>
-        <article v-for="v in cola.sinVerificar" :key="v.id" class="panel-item">
-          <strong>{{ NOMBRE_TIPO_VEHICULO[v.tipo] }} · {{ v.capacidad }}</strong>
-          <span>{{ v.zona }} · {{ v.horario }}</span>
-          <a :href="`tel:${v.telefono}`" class="secundario">{{ v.contacto === 'whatsapp' ? 'WhatsApp' : 'Llamada' }}: {{ v.telefono }} · publicado {{ haceTexto(v.creado, ahora) }}</a>
-          <div class="panel-botones">
-            <button type="button" class="btn btn-suave" :disabled="!!ocupado" @click="accion('vehiculo', v.id, 'ocultar')">Ocultar</button>
-            <button type="button" class="btn btn-tinta" :disabled="!!ocupado" @click="accion('vehiculo', v.id, 'verificar')">
-              {{ hecho === `vehiculo:${v.id}:verificar` ? 'Verificado' : 'Verificar' }}
+        <section v-if="seccion === 'revisar'" class="panel-seccion" aria-labelledby="t-revisar">
+          <div class="panel-titulo">
+            <h1 id="t-revisar">Para revisar</h1>
+            <button type="button" class="btn btn-suave panel-actualizar" :disabled="cargando" @click="refrescar">
+              <PhArrowClockwise :size="18" aria-hidden="true" /> {{ cargando ? 'Actualizando…' : 'Actualizar' }}
             </button>
           </div>
-        </article>
-      </section>
+          <p v-if="cola && !pendientes" class="panel-vacio">
+            Nada pendiente. Acá aparecen los vehículos que se ofrecen, los que reciben denuncias y los puntos de riesgo sin confirmar.
+          </p>
+          <TransitionGroup tag="div" name="lista" class="panel-tarjetas">
+            <article v-for="v in denuncias" :key="`d${v.id}`" class="panel-tarjeta alerta">
+              <p class="panel-tipo">Denuncia · oculto hasta que lo revises</p>
+              <h2>{{ NOMBRE_TIPO_VEHICULO[v.tipo] }}, {{ v.capacidad }}</h2>
+              <p>{{ v.zona }}</p>
+              <ul class="panel-motivos">
+                <li v-for="(m, i) in v.motivos" :key="i">{{ MOTIVO[m.motivo] }}<template v-if="m.detalle">: “{{ m.detalle }}”</template> · {{ haceTexto(m.creado, ahora) }}</li>
+              </ul>
+              <a :href="`tel:${v.telefono}`" class="panel-tel"><PhPhoneCall :size="18" aria-hidden="true" /> {{ v.telefono }}</a>
+              <div class="panel-botones">
+                <button type="button" class="btn btn-suave" @click="accion('vehiculo', v.id, 'restaurar')">Volver a publicar</button>
+                <button type="button" class="btn btn-tinta" @click="accion('vehiculo', v.id, 'ocultar')">Sacar</button>
+              </div>
+            </article>
+            <article v-for="v in sinVerificar" :key="`v${v.id}`" class="panel-tarjeta">
+              <p class="panel-tipo">Vehículo nuevo · {{ haceTexto(v.creado, ahora) }}</p>
+              <h2>{{ NOMBRE_TIPO_VEHICULO[v.tipo] }}, {{ v.capacidad }}</h2>
+              <p>{{ v.zona }} · {{ v.horario }}</p>
+              <a :href="`tel:${v.telefono}`" class="panel-tel"><PhPhoneCall :size="18" aria-hidden="true" /> {{ v.contacto === 'whatsapp' ? 'WhatsApp' : 'Llamada' }}: {{ v.telefono }}</a>
+              <div class="panel-botones">
+                <button type="button" class="btn btn-suave" @click="accion('vehiculo', v.id, 'ocultar')">Sacar</button>
+                <button type="button" class="btn btn-tinta" @click="accion('vehiculo', v.id, 'verificar')">Verificar</button>
+              </div>
+            </article>
+            <article v-for="p in riesgoPendiente" :key="`r${p.id}`" class="panel-tarjeta">
+              <p class="panel-tipo">Punto de riesgo sin confirmar</p>
+              <h2>{{ p.nombre }}</h2>
+              <p class="secundario">{{ p.fuente }}</p>
+              <NuxtLink :to="enMapa(p.lat, p.lng)!" target="_blank" class="panel-tel"><PhMapPin :size="18" aria-hidden="true" /> Ver dónde está</NuxtLink>
+              <div class="panel-botones">
+                <button type="button" class="btn btn-suave" @click="accion('riesgo', p.id, 'ocultar')">Sacar</button>
+                <button type="button" class="btn btn-tinta" @click="accion('riesgo', p.id, 'confirmar')">Está bien ubicado</button>
+              </div>
+            </article>
+          </TransitionGroup>
+        </section>
 
-      <section class="panel-seccion">
-        <h2>Puntos de riesgo</h2>
-        <article v-for="p in cola.riesgo" :key="p.id" class="panel-item">
-          <strong>{{ p.nombre }}<span v-if="p.aVerificar" class="secundario"> · a verificar</span></strong>
-          <span class="secundario">{{ p.fuente }}</span>
-          <a :href="`https://www.openstreetmap.org/?mlat=${p.lat}&mlon=${p.lng}#map=17/${p.lat}/${p.lng}`" target="_blank" rel="noopener">Ver en el mapa ({{ p.lat }}, {{ p.lng }})</a>
-          <div class="panel-botones">
-            <button type="button" class="btn btn-suave" :disabled="!!ocupado" @click="accion('riesgo', p.id, 'ocultar')">Sacar</button>
-            <button v-if="p.aVerificar" type="button" class="btn btn-tinta" :disabled="!!ocupado" @click="accion('riesgo', p.id, 'confirmar')">Ubicación confirmada</button>
+        <section v-else-if="seccion === 'publicar'" class="panel-seccion" aria-labelledby="t-publicar">
+          <div class="panel-titulo">
+            <h1 id="t-publicar">Publicar</h1>
           </div>
-        </article>
-      </section>
+          <form class="panel-publicar" @submit.prevent="publicar">
+            <div class="form">
+              <Opciones
+                v-model="queTexto"
+                etiqueta="Qué publicar"
+                :opciones="[{ valor: 'aviso', texto: 'Aviso oficial' }, { valor: 'albergue', texto: 'Albergue' }]"
+              />
+              <template v-if="que === 'aviso'">
+                <Opciones
+                  v-model="tipoTexto"
+                  etiqueta="Tipo de aviso"
+                  :columnas="2"
+                  :opciones="TIPOS_AVISO.map((t) => ({ valor: t, texto: NOMBRE_TIPO_OFICIAL[t], icono: ICONO_OFICIAL[t] }))"
+                />
+                <label class="grupo"><span class="etiqueta">Título</span>
+                  <input v-model="form.titulo" class="campo" maxlength="120" required minlength="5" placeholder="PY06 cerrada en el km 12,5 por el arroyo Porã">
+                </label>
+              </template>
+              <label v-else class="grupo"><span class="etiqueta">Nombre del albergue</span>
+                <input v-model="form.nombre" class="campo" maxlength="80" required minlength="3" placeholder="Escuela Básica 1234, barrio San Pedro">
+              </label>
+              <label class="grupo"><span class="etiqueta">Detalle <span class="secundario">(opcional)</span></span>
+                <textarea v-model="form.detalle" class="campo" rows="3" :maxlength="que === 'aviso' ? 400 : 200" />
+              </label>
+              <div class="panel-dos">
+                <label class="grupo"><span class="etiqueta">Fuente</span>
+                  <select v-model="form.fuente" class="campo"><option v-for="f in FUENTES_OFICIALES" :key="f">{{ f }}</option></select>
+                </label>
+                <label v-if="que === 'aviso'" class="grupo"><span class="etiqueta">Distrito</span>
+                  <select v-model="form.distritoId" class="campo"><option value="">Todo Itapúa</option><option v-for="d in DISTRITOS" :key="d.id" :value="d.id">{{ d.nombre }}</option></select>
+                </label>
+              </div>
+              <label class="grupo"><span class="etiqueta">Enlace a la publicación oficial</span>
+                <input v-model="form.fuenteUrl" class="campo" type="url" required placeholder="https://www.facebook.com/…">
+              </label>
+              <div v-if="que === 'aviso'" class="grupo">
+                <span class="etiqueta">Se ve durante</span>
+                <Opciones v-model="form.horas" etiqueta="Se ve durante" :opciones="VIGENCIA" />
+              </div>
+              <button type="submit" class="btn btn-tinta" :disabled="publicando">
+                {{ publicado ? 'Publicado' : publicando ? 'Publicando…' : que === 'aviso' ? 'Publicar aviso' : 'Cargar albergue' }}
+              </button>
+            </div>
+            <ClientOnly>
+              <ElegirPunto v-model="punto" class="panel-punto" :etiqueta="que === 'aviso' ? 'Lugar (opcional)' : 'Lugar del albergue'" />
+            </ClientOnly>
+          </form>
+        </section>
 
-      <section class="panel-seccion">
-        <h2>Publicar aviso oficial</h2>
-        <form class="form" @submit.prevent="publicarAviso">
-          <Opciones
-            v-model="tipoOficialTexto"
-            etiqueta="Tipo de aviso"
-            :columnas="2"
-            :opciones="TIPOS_OFICIAL.map((t) => ({ valor: t, texto: NOMBRE_TIPO_OFICIAL[t] }))"
+        <section v-else-if="seccion === 'mapa'" class="panel-seccion" aria-labelledby="t-mapa">
+          <div class="panel-titulo">
+            <h1 id="t-mapa">En el mapa ahora</h1>
+            <button type="button" class="btn btn-suave panel-actualizar" :disabled="cargando" @click="refrescar">
+              <PhArrowClockwise :size="18" aria-hidden="true" /> {{ cargando ? 'Actualizando…' : 'Actualizar' }}
+            </button>
+          </div>
+          <Pestanas
+            v-model="capaTexto"
+            class="panel-capas"
+            etiqueta="Qué mirar"
+            :opciones="[
+              { valor: 'rutas', texto: `Rutas (${vigentes.rutas.length})` },
+              { valor: 'oficiales', texto: `Oficiales (${vigentes.oficiales.length})` },
+              { valor: 'ayuda', texto: `Ayuda (${vigentes.ayuda.length})` },
+              { valor: 'riesgo', texto: `Riesgo (${vigentes.riesgo.length})` },
+            ]"
           />
-          <label class="grupo"><span class="etiqueta">Título</span>
-            <input v-model="aviso.titulo" class="campo" maxlength="120" required placeholder="Ej.: PY06 cerrada en el km 12,5 por el arroyo Porã">
-          </label>
-          <label class="grupo"><span class="etiqueta">Detalle <span class="secundario">(opcional)</span></span>
-            <textarea v-model="aviso.detalle" class="campo" rows="3" maxlength="400" />
-          </label>
-          <label class="grupo"><span class="etiqueta">Fuente</span>
-            <select v-model="aviso.fuente" class="campo"><option v-for="f in FUENTES_OFICIALES" :key="f">{{ f }}</option></select>
-          </label>
-          <label class="grupo"><span class="etiqueta">Enlace a la publicación oficial</span>
-            <input v-model="aviso.fuenteUrl" class="campo" type="url" required placeholder="https://…">
-          </label>
-          <label class="grupo"><span class="etiqueta">Ubicación <span class="secundario">(opcional, lat, lng)</span></span>
-            <input v-model="aviso.lugar" class="campo" inputmode="decimal" placeholder="-27.2894, -55.8232">
-          </label>
-          <label class="grupo"><span class="etiqueta">Distrito <span class="secundario">(si no hay ubicación)</span></span>
-            <select v-model="aviso.distritoId" class="campo"><option value="">Todo Itapúa</option><option v-for="d in DISTRITOS" :key="d.id" :value="d.id">{{ d.nombre }}</option></select>
-          </label>
-          <label class="grupo"><span class="etiqueta">Vigente por (horas)</span>
-            <input v-model.number="aviso.horas" class="campo" type="number" min="1" max="336">
-          </label>
-          <button type="submit" class="btn btn-tinta" :disabled="ocupado === 'aviso'">{{ hecho === 'aviso' ? 'Publicado' : ocupado === 'aviso' ? 'Publicando…' : 'Publicar aviso' }}</button>
-        </form>
-      </section>
+          <TransitionGroup tag="ul" name="lista" class="panel-filas" role="list">
+            <template v-if="capa === 'rutas'">
+              <li v-for="r in vigentes.rutas" :key="`r${r.id}`" class="panel-fila">
+                <span class="senal-vial" aria-hidden="true"><component :is="ICONO_RUTA[r.tipo]" :size="18" /></span>
+                <div class="panel-fila-texto">
+                  <strong>{{ NOMBRE_TIPO_RUTA[r.tipo] }} · {{ nombreDistrito(r.distritoId) }}</strong>
+                  <span v-if="r.comentario">“{{ r.comentario }}”</span>
+                  <span class="secundario">{{ haceTexto(r.actualizado, ahora) }} · {{ r.confirmaciones + 1 }} {{ r.confirmaciones ? 'avisos' : 'aviso' }}<template v-if="r.libres"> · {{ r.libres }} {{ r.libres === 1 ? 'dice' : 'dicen' }} que está libre</template></span>
+                </div>
+                <div class="panel-fila-acciones">
+                  <NuxtLink :to="enMapa(r.lat, r.lng)!" target="_blank" class="btn btn-suave">Ver</NuxtLink>
+                  <button type="button" class="btn btn-suave" @click="accion('ruta', r.id, 'ocultar')">Ocultar</button>
+                </div>
+              </li>
+            </template>
+            <template v-else-if="capa === 'oficiales'">
+              <li v-for="o in vigentes.oficiales" :key="`o${o.id}`" class="panel-fila">
+                <span class="marca-oficial chica" aria-hidden="true"><component :is="ICONO_OFICIAL[o.tipo]" :size="18" /></span>
+                <div class="panel-fila-texto">
+                  <strong>{{ o.titulo }}</strong>
+                  <span class="secundario">{{ NOMBRE_TIPO_OFICIAL[o.tipo] }} · {{ o.fuente }} · {{ nombreDistrito(o.distritoId) }} · hasta {{ hora(o.vigenteHasta) }}</span>
+                </div>
+                <div class="panel-fila-acciones">
+                  <NuxtLink v-if="enMapa(o.lat, o.lng)" :to="enMapa(o.lat, o.lng)!" target="_blank" class="btn btn-suave">Ver</NuxtLink>
+                  <button type="button" class="btn btn-suave" @click="accion('oficial', o.id, 'ocultar')">Retirar</button>
+                </div>
+              </li>
+            </template>
+            <template v-else-if="capa === 'ayuda'">
+              <li v-for="a in vigentes.ayuda" :key="`a${a.id}`" class="panel-fila">
+                <span class="marca-ayuda chica" aria-hidden="true" />
+                <div class="panel-fila-texto">
+                  <strong>{{ a.nombre }}<template v-if="a.oficial"> · oficial</template></strong>
+                  <span class="secundario">{{ a.tipos.map((t) => NOMBRE_TIPO_AYUDA[t]).join(', ') }} · {{ nombreDistrito(a.distritoId) }}</span>
+                  <span v-if="a.detalle">{{ a.detalle }}</span>
+                </div>
+                <div class="panel-fila-acciones">
+                  <NuxtLink :to="enMapa(a.lat, a.lng)!" target="_blank" class="btn btn-suave">Ver</NuxtLink>
+                  <button type="button" class="btn btn-suave" @click="accion('ayuda', a.id, 'ocultar')">Ocultar</button>
+                </div>
+              </li>
+            </template>
+            <template v-else>
+              <li v-for="p in vigentes.riesgo" :key="`p${p.id}`" class="panel-fila">
+                <span class="riesgo-fijo chico" aria-hidden="true" />
+                <div class="panel-fila-texto">
+                  <strong>{{ p.nombre }}</strong>
+                  <span class="secundario">{{ p.aVerificar ? 'Sin confirmar' : 'Ubicación confirmada' }} · {{ p.fuente }}</span>
+                </div>
+                <div class="panel-fila-acciones">
+                  <NuxtLink :to="enMapa(p.lat, p.lng)!" target="_blank" class="btn btn-suave">Ver</NuxtLink>
+                  <button type="button" class="btn btn-suave" @click="accion('riesgo', p.id, 'ocultar')">Sacar</button>
+                </div>
+              </li>
+            </template>
+          </TransitionGroup>
+          <p v-if="cola && !vigentes[capa].length" class="panel-vacio">No hay nada de esto en el mapa ahora.</p>
+        </section>
 
-      <section class="panel-seccion">
-        <h2>Cargar albergue oficial</h2>
-        <form class="form" @submit.prevent="publicarAlbergue">
-          <label class="grupo"><span class="etiqueta">Nombre</span><input v-model="albergue.nombre" class="campo" maxlength="80" required></label>
-          <label class="grupo"><span class="etiqueta">Ubicación (lat, lng)</span><input v-model="albergue.lugar" class="campo" required inputmode="decimal" placeholder="-27.3306, -55.8664"></label>
-          <label class="grupo"><span class="etiqueta">Detalle <span class="secundario">(opcional)</span></span><textarea v-model="albergue.detalle" class="campo" rows="2" maxlength="200" /></label>
-          <label class="grupo"><span class="etiqueta">Fuente</span>
-            <select v-model="albergue.fuente" class="campo"><option v-for="f in FUENTES_OFICIALES" :key="f">{{ f }}</option></select>
-          </label>
-          <label class="grupo"><span class="etiqueta">Enlace a la fuente</span><input v-model="albergue.fuenteUrl" class="campo" type="url" required placeholder="https://…"></label>
-          <button type="submit" class="btn btn-tinta" :disabled="ocupado === 'albergue'">{{ hecho === 'albergue' ? 'Cargado' : 'Cargar albergue' }}</button>
-        </form>
-      </section>
+        <section v-else class="panel-seccion" aria-labelledby="t-registro">
+          <div class="panel-titulo">
+            <h1 id="t-registro">Registro</h1>
+          </div>
+          <ol class="panel-registro">
+            <li v-for="(r, i) in cola?.registro ?? []" :key="i">
+              <span class="secundario">{{ hora(r.creado) }}</span>
+              <span>{{ VERBO[r.accion] ?? r.accion }} {{ COSA[r.objeto] ?? r.objeto }} n.º {{ r.objetoId }}<template v-if="r.detalle">: {{ r.detalle }}</template></span>
+            </li>
+          </ol>
+          <p v-if="cola && !cola.registro.length" class="panel-vacio">Todavía no hay acciones registradas.</p>
+        </section>
+      </main>
 
-      <section class="panel-seccion">
-        <h2>Avisos vigentes ({{ cola.oficiales.length }})</h2>
-        <article v-for="o in cola.oficiales" :key="o.id" class="panel-item">
-          <strong>{{ o.titulo }}</strong>
-          <span class="secundario">{{ NOMBRE_TIPO_OFICIAL[o.tipo] }} · {{ o.fuente }} · hasta {{ new Date(o.vigenteHasta).toLocaleString('es-PY', { dateStyle: 'short', timeStyle: 'short' }) }}</span>
-          <div class="panel-botones"><button type="button" class="btn btn-suave" :disabled="!!ocupado" @click="accion('oficial', o.id, 'ocultar')">Retirar</button></div>
-        </article>
-      </section>
-
-      <section class="panel-seccion">
-        <h2>Reportes de ruta vigentes ({{ cola.rutas.length }})</h2>
-        <article v-for="r in cola.rutas" :key="r.id" class="panel-item">
-          <strong>{{ NOMBRE_TIPO_RUTA[r.tipo] }} · {{ distritoPorId(r.distritoId)?.nombre ?? 'Itapúa' }}</strong>
-          <span v-if="r.comentario">“{{ r.comentario }}”</span>
-          <span class="secundario">{{ haceTexto(r.actualizado, ahora) }} · {{ r.confirmaciones + 1 }} avisos · {{ r.libres }} dicen libre</span>
-          <div class="panel-botones"><button type="button" class="btn btn-suave" :disabled="!!ocupado" @click="accion('ruta', r.id, 'ocultar')">Ocultar</button></div>
-        </article>
-      </section>
-
-      <section class="panel-seccion">
-        <h2>Puntos de ayuda ({{ cola.ayuda.length }})</h2>
-        <article v-for="a in cola.ayuda" :key="a.id" class="panel-item">
-          <strong>{{ a.nombre }}<span v-if="a.oficial" class="secundario"> · oficial</span></strong>
-          <span class="secundario">{{ a.tipos.map((t) => NOMBRE_TIPO_AYUDA[t]).join(', ') }} · {{ distritoPorId(a.distritoId)?.nombre ?? 'Itapúa' }}</span>
-          <span v-if="a.detalle">{{ a.detalle }}</span>
-          <div class="panel-botones"><button type="button" class="btn btn-suave" :disabled="!!ocupado" @click="accion('ayuda', a.id, 'ocultar')">Ocultar</button></div>
-        </article>
-      </section>
-
-      <section class="panel-seccion">
-        <h2>Registro</h2>
-        <ul class="panel-registro">
-          <li v-for="(r, i) in cola.registro" :key="i">
-            <span class="secundario">{{ new Date(r.creado).toLocaleString('es-PY', { dateStyle: 'short', timeStyle: 'short' }) }}</span>
-            {{ r.accion }} {{ r.objeto }} #{{ r.objetoId }}<template v-if="r.detalle"> · {{ r.detalle }}</template>
-          </li>
-        </ul>
-      </section>
+      <Transition name="sube">
+        <div v-if="tostada" class="panel-tostada" role="status">
+          <span>{{ tostada.texto }}</span>
+          <button v-if="tostada.deshacer" type="button" @click="tostada.deshacer">Deshacer</button>
+        </div>
+      </Transition>
     </template>
-  </main>
+  </div>
 </template>
 
 <style>
 .panel {
-  max-width: 640px;
-  margin: 0 auto;
-  padding: calc(var(--arriba) + 16px) 16px calc(var(--abajo) + 48px);
-  display: grid;
-  align-content: start;
-  gap: 24px;
-  background: var(--superficie);
   min-height: 100%;
+  background: var(--fondo);
 }
 .panel .marca {
   text-decoration: none;
   color: var(--tinta);
 }
-.panel-cabeza {
+
+.panel-entrar {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 24px 16px;
+}
+.panel-entrar-tarjeta {
+  position: relative;
+  overflow: hidden;
+  width: min(100%, 440px);
+  display: grid;
+  gap: 18px;
+  padding: 36px 28px 28px;
+  border-radius: var(--radio);
+  background: var(--superficie);
+  box-shadow: var(--sombra);
+}
+.panel-entrar-tarjeta::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 6px;
+  background: linear-gradient(var(--verde) 0 2px, var(--superficie) 2px 4px, var(--rojo) 4px 6px);
+}
+.panel-entrar-tarjeta p {
+  margin: 0;
+}
+
+.panel-lado {
+  display: none;
+}
+.panel-movil {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: calc(var(--arriba) + 10px) 12px 10px;
+  background: var(--superficie);
+  box-shadow: var(--sombra-baja);
+}
+.panel-movil-barra {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  padding: 0 4px;
 }
-.panel-error,
-.panel-yo {
-  margin: 0;
+.panel-pestanas,
+.panel-capas {
+  min-width: 0;
 }
-.panel-entrar p {
-  margin: 0 0 16px;
+.panel-pestanas .pestanas {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.panel-salir {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 10px;
+  border-radius: 10px;
+  font-weight: 600;
+  color: var(--tinta-suave);
+  transition: background-color var(--t-corta) var(--ease);
+}
+.panel-salir:hover {
+  background: var(--fondo-2);
+}
+
+.panel-cuerpo {
+  padding: 24px 16px calc(var(--abajo) + 96px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-content: start;
 }
 .panel-seccion {
   display: grid;
-  gap: 10px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
 }
-.panel-seccion h2 {
+.panel-titulo {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.panel-titulo h1 {
   margin: 0;
-  font-size: 22px;
+  font-size: clamp(26px, 4vw, 34px);
+  line-height: 1.15;
 }
-.panel-item {
-  display: grid;
-  gap: 4px;
-  padding: 14px 16px;
+.panel-actualizar {
+  min-height: 44px;
+  font-size: 15px;
+  padding: 0 14px;
+  background: var(--superficie);
+}
+.panel-vacio {
+  margin: 0;
+  padding: 28px 24px;
   border-radius: var(--radio);
-  background: var(--fondo);
+  background: var(--superficie);
+  color: var(--tinta-suave);
+  max-width: 64ch;
 }
-.panel-item a {
-  color: var(--verde);
+
+.panel-tarjetas {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 12px;
+}
+.panel-tarjeta {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  padding: 18px 20px;
+  border-radius: var(--radio);
+  background: var(--superficie);
+}
+.panel-tarjeta h2 {
+  margin: 0;
+  font-size: 19px;
+  line-height: 1.25;
+}
+.panel-tarjeta p {
+  margin: 0;
+}
+.panel-tipo {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--tinta-suave);
+}
+.panel-tarjeta.alerta .panel-tipo {
+  color: var(--rojo);
 }
 .panel-motivos {
   margin: 4px 0;
   padding-left: 18px;
-}
-.panel-botones {
-  display: flex;
-  gap: 8px;
-  margin-top: 8px;
-}
-.panel-botones .btn {
-  flex: 1;
-  min-height: 48px;
   font-size: 15px;
 }
-.panel-registro {
+.panel-tel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  justify-self: start;
+  margin-top: 2px;
+  font-weight: 600;
+  color: var(--verde);
+  text-decoration: none;
+}
+.panel-tel:hover {
+  text-decoration: underline;
+}
+.panel-botones {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 10px;
+}
+.panel-botones .btn {
+  min-height: 46px;
+  font-size: 15px;
+  padding: 0 12px;
+}
+
+.panel-publicar {
+  display: grid;
+  gap: 24px;
+  padding: clamp(18px, 3vw, 28px);
+  border-radius: var(--radio);
+  background: var(--superficie);
+}
+.panel-dos {
+  display: grid;
+  gap: 16px;
+}
+
+.panel-capas .pestanas {
+  overflow-x: auto;
+  scrollbar-width: none;
+  background: var(--superficie);
+}
+.panel-filas {
+  position: relative;
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
   gap: 6px;
+}
+.panel-fila {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px 14px;
+  align-items: center;
+  padding: 12px 14px 12px 10px;
+  border-radius: var(--radio);
+  background: var(--superficie);
+}
+.panel-fila-texto {
+  display: grid;
+  gap: 2px;
+  font-size: 15px;
+}
+.panel-fila-acciones {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 6px;
+  justify-content: flex-end;
+}
+.panel-fila-acciones .btn {
+  min-height: 40px;
   font-size: 14px;
+  padding: 0 14px;
+}
+.marca-oficial.chica {
+  width: 34px;
+  height: 34px;
+  margin: 0 4px;
+  box-shadow: none;
+}
+.marca-ayuda.chica {
+  width: 18px;
+  height: 18px;
+  margin: 0 12px;
+  box-shadow: none;
+}
+.riesgo-fijo.chico {
+  width: 38px;
+  height: 38px;
+}
+.riesgo-fijo.chico::before {
+  box-shadow: none;
+}
+
+.panel-registro {
+  list-style: none;
+  margin: 0;
+  padding: 8px 0;
+  border-radius: var(--radio);
+  background: var(--superficie);
+}
+.panel-registro li {
+  display: grid;
+  gap: 2px;
+  padding: 10px 20px;
+  font-size: 15px;
+}
+.panel-registro li + li {
+  box-shadow: inset 0 1px 0 var(--fondo-2);
+}
+
+.panel-tostada {
+  position: fixed;
+  z-index: 50;
+  left: 50%;
+  bottom: calc(var(--abajo) + 20px);
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  padding: 12px 12px 12px 20px;
+  border-radius: var(--radio);
+  background: var(--tinta);
+  color: #fff;
+  box-shadow: var(--sombra);
+  font-weight: 600;
+}
+.panel-tostada button {
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 10px;
+  background: rgb(255 255 255 / 0.12);
+  color: #fff;
+  font-weight: 600;
+  transition: background-color var(--t-corta) var(--ease);
+}
+.panel-tostada button:hover {
+  background: rgb(255 255 255 / 0.2);
+}
+
+@media (min-width: 700px) {
+  .panel-dos {
+    grid-template-columns: 1fr 1fr;
+  }
+  .panel-fila {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .panel-fila-acciones {
+    grid-column: auto;
+  }
+}
+
+/* Escritorio: barra lateral fija y el trabajo a la derecha */
+@media (min-width: 1000px) {
+  .panel:not(.panel-fuera) {
+    display: grid;
+    grid-template-columns: 272px minmax(0, 1fr);
+    min-height: 100dvh;
+  }
+  .panel-movil {
+    display: none;
+  }
+  .panel-lado {
+    position: sticky;
+    top: 0;
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+    padding: 0 16px 20px;
+    background: var(--superficie);
+    box-shadow: var(--sombra-baja);
+  }
+  .panel-lado::before {
+    content: '';
+    display: block;
+    height: 6px;
+    margin: 0 -16px;
+    background: linear-gradient(var(--verde) 0 2px, var(--superficie) 2px 4px, var(--rojo) 4px 6px);
+  }
+  .panel-lado > .marca {
+    padding: 14px 10px 0;
+  }
+  .panel-nav {
+    display: grid;
+    gap: 4px;
+  }
+  .panel-nav button {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 48px;
+    padding: 0 12px;
+    border-radius: 10px;
+    font-weight: 600;
+    text-align: left;
+    transition: background-color var(--t-corta) var(--ease), color var(--t-corta) var(--ease);
+  }
+  .panel-nav button:hover {
+    background: var(--fondo);
+  }
+  .panel-nav button[aria-current='page'] {
+    background: var(--fondo-2);
+    color: var(--verde);
+  }
+  .panel-cuenta {
+    margin-left: auto;
+    min-width: 26px;
+    padding: 2px 8px;
+    border-radius: 8px;
+    background: var(--rojo);
+    color: #fff;
+    font-size: 13px;
+    text-align: center;
+  }
+  .panel-cuenta.suave {
+    background: var(--fondo-2);
+    color: var(--tinta-suave);
+  }
+  .panel-yo {
+    margin-top: auto;
+    display: grid;
+    gap: 2px;
+    padding: 0 10px;
+    font-size: 14px;
+    overflow-wrap: anywhere;
+  }
+  .panel-yo .panel-salir {
+    justify-self: start;
+    margin: 8px 0 0 -10px;
+  }
+  .panel-cuerpo {
+    padding: 40px clamp(24px, 4vw, 56px) 96px;
+    max-width: 1240px;
+  }
+  .panel-publicar {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 36px;
+    align-items: start;
+  }
+  .panel-punto {
+    position: sticky;
+    top: 24px;
+  }
+  .panel-punto .punto-mapa {
+    height: 460px;
+  }
 }
 </style>

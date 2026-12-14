@@ -23,6 +23,11 @@ export default defineEventHandler(async (event) => {
   } else if (d.accion === 'restaurar' && d.objeto === 'vehiculo') {
     // Revisado: vuelve a publicarse y las denuncias quedan en el historial
     filas = await sql`update vehiculos set en_revision = false, oculto = false where id = ${d.id} returning id`
+  } else if (d.accion === 'restaurar') {
+    // Deshacer un ocultar: vuelve tal como estaba; los clientes lo ven en el próximo refresco completo
+    filas = d.objeto === 'riesgo' || d.objeto === 'oficial'
+      ? await sql`update ${tabla} set activo = true where id = ${d.id} returning id`
+      : await sql`update ${tabla} set oculto = false where id = ${d.id} returning id`
   } else if (d.accion === 'verificar' && d.objeto === 'vehiculo') {
     filas = await sql`update vehiculos set verificado = true where id = ${d.id} returning id`
   } else if (d.accion === 'confirmar' && d.objeto === 'riesgo') {
