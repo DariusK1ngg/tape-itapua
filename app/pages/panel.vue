@@ -101,14 +101,29 @@ async function refrescar() {
   }
 }
 
+// Supabase limita cuántos correos salen por hora: un segundo toque no tiene que mandar otro
+const pidiendo = ref(false)
 async function entrar() {
+  if (pidiendo.value) return
   error.value = null
+  pidiendo.value = true
   try {
     await pedirEnlace(email.value.trim())
     enlaceEnviado.value = true
   } catch (e) {
-    error.value = 'No se pudo mandar el enlace. Revisá el correo o probá en un rato.'
-    console.warn(mensajeDe(e))
+    const datos = (e as { data?: { error_code?: string; msg?: string } }).data
+    const codigo = datos?.error_code
+    error.value =
+      codigo === 'over_email_send_rate_limit'
+        ? 'Ya salieron varios enlaces en la última hora y el correo está en pausa. Buscá el último que te llegó (mirá también en spam); si no hay ninguno, probá de nuevo en una hora.'
+        : codigo === 'over_request_rate_limit'
+          ? 'Esperá un minuto antes de pedir otro enlace.'
+          : codigo === 'otp_disabled'
+            ? 'Ese correo no tiene permiso de moderación.'
+            : 'No se pudo mandar el enlace. Revisá el correo o probá en un rato.'
+    console.warn(datos?.msg ?? mensajeDe(e))
+  } finally {
+    pidiendo.value = false
   }
 }
 
@@ -248,7 +263,7 @@ onMounted(async () => {
               <span class="etiqueta">Correo</span>
               <input v-model="email" class="campo" type="email" required autocomplete="email" inputmode="email">
             </label>
-            <button type="submit" class="btn btn-tinta">Mandarme el enlace</button>
+            <button type="submit" class="btn btn-tinta" :disabled="pidiendo">{{ pidiendo ? 'Mandando…' : 'Mandarme el enlace' }}</button>
           </form>
         </template>
         <p v-else>Listo. Abrí el correo en este mismo equipo y tocá el enlace. Si no llega en unos minutos, mirá en spam.</p>
