@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { aplicarVotoAyuda, AYUDA, denunciarVehiculo, HORA, renovarVehiculo, VEHICULO, vehiculoVisible } from '#shared/reglas'
+import { aplicarVotoAyuda, AYUDA, contarEnvio, denunciarVehiculo, HORA, renovarVehiculo, VEHICULO, vehiculoVisible } from '#shared/reglas'
 import { ayudaSchema, telefonoSchema, vehiculoSchema } from '#shared/esquemas'
 
 const t0 = new Date('2026-12-14T15:00:00-03:00')
@@ -67,5 +67,27 @@ describe('vehículos', () => {
   it('normaliza teléfonos con +595 y espacios', () => {
     expect(telefonoSchema.parse('+595 981 123 456')).toBe('0981123456')
     expect(telefonoSchema.parse('071 204 600')).toBe('071204600')
+  })
+})
+
+describe('límite de envíos', () => {
+  it('un reporte por minuto aunque se cruce el cambio de minuto del reloj', () => {
+    const a = contarEnvio(null, new Date('2026-12-14T15:19:37Z'), 60)
+    const b = contarEnvio(a, new Date('2026-12-14T15:20:08Z'), 60)
+    expect(a.cuenta).toBe(1)
+    expect(b.cuenta).toBe(2)
+  })
+
+  it('pasado el minuto desde el primer envío vuelve a cero', () => {
+    const a = contarEnvio(null, new Date('2026-12-14T15:19:37Z'), 60)
+    const b = contarEnvio(a, new Date('2026-12-14T15:20:38Z'), 60)
+    expect(b.cuenta).toBe(1)
+  })
+
+  it('un envío rechazado no corre la ventana', () => {
+    const a = contarEnvio(null, new Date('2026-12-14T15:00:00Z'), 60)
+    const b = contarEnvio(a, new Date('2026-12-14T15:00:50Z'), 60)
+    const c = contarEnvio(b, new Date('2026-12-14T15:01:01Z'), 60)
+    expect(c.cuenta).toBe(1)
   })
 })

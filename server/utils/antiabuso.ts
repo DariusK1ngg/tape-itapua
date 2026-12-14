@@ -8,15 +8,18 @@ export function hashIp(event: H3Event): string {
   return createHash('sha256').update(`${sal}:${ip}`).digest('hex').slice(0, 32)
 }
 
-// Cuenta envíos en ventanas fijas. Todos los contadores van en un solo INSERT (una consulta por pedido).
+// Cuenta envíos por clave. La ventana arranca con el primer envío y dura `segundos`; recién al pasar
+// ese tiempo vuelve a cero. Todos los contadores van en un solo INSERT (una consulta por pedido).
 export async function permitirVarios(reglas: { clave: string; segundos: number; maximo: number }[]): Promise<boolean[]> {
   const { sql } = usarDb()
   const filas = reglas.map((r) => [r.clave, r.segundos])
   const res = await sql<{ clave: string; cuenta: number }[]>`
-    insert into limites (clave, ventana, cuenta)
-    select v.clave, to_timestamp(floor(extract(epoch from now()) / v.seg::int) * v.seg::int), 1
-    from (values ${sql(filas)}) as v(clave, seg)
-    on conflict (clave, ventana) do update set cuenta = limites.cuenta + 1
+    insert into limites (clave, ventana, cuenta, segundos)
+    select v.clave, now(), 1, v.seg::int from (values ${sql(filas)}) as v(clave, seg)
+    on conflict (clave) do update set
+      ventana = case when limites.ventana < now() - make_interval(secs => excluded.segundos) then now() else limites.ventana end,
+      cuenta = case when limites.ventana < now() - make_interval(secs => excluded.segundos) then 1 else limites.cuenta + 1 end,
+      segundos = excluded.segundos
     returning clave, cuenta`
   return reglas.map((r) => (res.find((x) => x.clave === r.clave)?.cuenta ?? 1) <= r.maximo)
 }

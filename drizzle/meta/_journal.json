@@ -36,6 +36,13 @@
       "when": 1797260255433,
       "tag": "0004_fase2_seguridad",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797261641595,
+      "tag": "0005_limites_ventana_movil",
+      "breakpoints": true
     }
   ]
 }

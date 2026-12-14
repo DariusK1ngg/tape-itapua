@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm'
 import {
-  bigint, boolean, doublePrecision, index, integer, pgEnum, pgTable, primaryKey, text, timestamp, uuid, varchar,
+  bigint, boolean, doublePrecision, index, integer, pgEnum, pgTable, text, timestamp, uuid, varchar,
 } from 'drizzle-orm/pg-core'
 
 export const aguaEnum = pgEnum('agua', ['si', 'poca', 'no'])
@@ -82,12 +82,13 @@ export const puntosRiesgo = pgTable('puntos_riesgo', {
   activo: boolean().notNull().default(true),
 })
 
-// Límite de envíos por ventana de tiempo (dispositivo e IP)
+// Límite de envíos: la ventana empieza con el primer envío de cada clave (dispositivo, IP) y dura `segundos`
 export const limites = pgTable('limites', {
-  clave: varchar({ length: 80 }).notNull(),
+  clave: varchar({ length: 80 }).primaryKey(),
   ventana: timestamp({ withTimezone: true }).notNull(),
   cuenta: integer().notNull().default(1),
-}, (t) => [primaryKey({ columns: [t.clave, t.ventana] })])
+  segundos: integer().notNull().default(60),
+})
 
 // Roles de Supabase Auth. Sumar un moderador = insertar una fila, sin tocar código.
 export const roles = pgTable('roles', {

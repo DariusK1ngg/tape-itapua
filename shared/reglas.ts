@@ -165,3 +165,9 @@ export function denunciarVehiculo(v: EstadoVehiculo): EstadoVehiculo {
 export function vehiculoVisible(v: EstadoVehiculo, ahora: Date): boolean {
   return !v.oculto && !v.enRevision && v.vence.getTime() > ahora.getTime()
 }
+
+// Mismo cálculo que hace el INSERT de server/utils/antiabuso.ts, para poder probarlo
+export function contarEnvio(previo: { ventana: Date; cuenta: number } | null, ahora: Date, segundos: number) {
+  if (!previo || previo.ventana.getTime() < ahora.getTime() - segundos * 1000) return { ventana: ahora, cuenta: 1 }
+  return { ventana: previo.ventana, cuenta: previo.cuenta + 1 }
+}
