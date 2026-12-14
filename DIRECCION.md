@@ -78,10 +78,14 @@ Cada capa tiene una forma propia, para distinguirlas sin depender del color:
 | Qué | Forma | Colores |
 |---|---|---|
 | Aviso de vecino en una ruta | Rombo de señal vial | Amarillo con borde negro |
-| Punto de riesgo conocido | Rombo con borde punteado | Blanco y negro |
+| Punto de riesgo conocido | Rombo con borde grueso | Blanco con borde e icono rojos |
 | Punto de ayuda | Círculo | Verde con icono blanco |
 | Vehículo voluntario | Cuadrado redondeado | Blanco con el vehículo en tinta |
 | Aviso oficial | Escudo (cuadrado con la base redonda) | Tinta con icono blanco |
 | Hogar | Punto chico | Color del semáforo |
+
+Todos llevan un aro blanco y sombra para despegarse del mapa. Cuando varias marcas se tocan se juntan en una sola con la cantidad adentro, y esa marca toma la forma de lo más importante que tiene: rombo amarillo si hay avisos de ruta, escudo si hay avisos oficiales, rombo rojo si solo hay puntos de riesgo, círculo verde para ayuda. Al tocarla, el mapa se acerca y las marcas se separan (300 ms, transform y opacidad).
+
+Al abrir, el mapa se encuadra para mostrar todos los avisos. Si no hay ninguno, muestra el departamento entero.
 
 Los iconos de bote a remo y moto de agua no existen en Phosphor: están dibujados a mano en `app/components/icono/`, con el mismo trazo (16 sobre 256) y los mismos extremos redondeados.

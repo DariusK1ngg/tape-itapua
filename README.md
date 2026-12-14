@@ -10,11 +10,11 @@ Es una iniciativa independiente, **no es un sitio oficial y no reemplaza al 911*
 
 ## Qué hace
 
-- Mapa de los 30 distritos de Itapúa, con selector de distrito y límites de barrios y localidades del INE (Censo 2022).
+- Mapa de los 30 distritos de Itapúa, con selector de distrito y límites de barrios y localidades del INE (Censo 2022). Abre mostrando todos los avisos y junta las marcas cercanas en grupos con la cantidad.
 - Reporte del hogar: luz (y desde cuándo), agua, agua de la inundación, señal y operadora. Actualización de un toque: "volvió la luz", "se cortó el agua", "bajó el agua", "sigue igual".
 - Reporte de rutas, caminos y puentes. Cada aviso vence a las 3 horas si nadie lo confirma. "Sigue así" lo renueva y "ya está libre" lo acorta y, con varios votos, lo cierra.
 - Puntos de riesgo conocidos como capa fija.
-- Botón de emergencia siempre visible con el 911 y los teléfonos del distrito.
+- Botón de emergencia siempre visible con el 911 y los bomberos, policía y salud de cualquier distrito.
 - Actualización en vivo (Supabase Realtime) y, si falla, consulta cada 30 s.
 - Antiabuso en el servidor: 1 envío por minuto por celular, tope por IP, campo trampa y hora del servidor.
 - Si no hay señal, el reporte queda guardado en el celular y se manda solo cuando vuelve.
@@ -22,10 +22,10 @@ Es una iniciativa independiente, **no es un sitio oficial y no reemplaza al 911*
 - Puntos de ayuda que cargan los vecinos (agua, carga de celular, internet, comida, baño, donaciones). Se borran solos si nadie los confirma en 48 h. Los albergues los carga solo la moderación, con la fuente.
 - Vehículos y embarcaciones voluntarias. Duran 24 h y se renuevan desde el mismo celular. El teléfono aparece solo al tocar "contactar" y nunca sale en los datos públicos. Con 3 denuncias se ocultan hasta que la moderación los revise.
 - Capa oficial: avisos de la Municipalidad, COE, Gobernación, SEN, ANDE, ESSAP, Patrulla Caminera o DMH, siempre con enlace a la fuente.
-- Panel de moderación en `/panel`, pensado para el celular.
+- Panel de moderación en `/panel`: en la computadora con barra lateral, en el celular con pestañas. Todo lo que se oculta se puede deshacer y los lugares se marcan tocando un mapa.
 - Funciona como app instalable (PWA): abre sin señal con lo último que se bajó.
 - Compartir por WhatsApp el estado de un distrito, un barrio o un tramo, con imagen de vista previa que lleva el resumen y la hora.
-- Página por distrito para radios y medios, lista para imprimir o capturar: `/d/0701` (Encarnación), `/b/<barrio>`, `/t/<aviso>`.
+- Página por distrito para radios y medios, lista para imprimir o capturar: `/d` (los 30 distritos), `/d/0701` (Encarnación), `/b/<barrio>`, `/t/<aviso>`.
 - Datos abiertos en `/datos`: CSV, GeoJSON y API de solo lectura, con licencia CC BY 4.0.
 
 ## Cómo está armado
@@ -159,7 +159,8 @@ Para sacarlo: `delete from roles where usuario_id = '...'`. Cada acción del pan
 
 ### 10. Compartir y datos abiertos
 
-- Páginas para compartir: `/d/<distrito>`, `/b/<barrio>` y `/t/<aviso>`. Vercel las guarda 60 s (ISR).
+- Páginas para compartir: `/d`, `/d/<distrito>`, `/b/<barrio>` y `/t/<aviso>`. Vercel las guarda 60 s (ISR).
+- Para revisar las páginas en local sin base de datos: `TAPE_ESTADO_PRUEBA=<ruta a un JSON con la forma de /api/estado> npm run dev`. Solo funciona en desarrollo.
 - Imagen de vista previa: `/og/distrito/0701.png`, `/og/barrio/<id>.png` y `/og/tramo/<id>.png`. Se dibuja en el servidor con resvg (`server/utils/imagen.ts`) y la fuente Switzer (`server/fuentes`). La palabra "TAPE" va como trazo (`server/utils/marca.ts`), porque el TTF de Tanker de Fontshare trae mal su nombre interno.
 - Datos abiertos: `/api/datos/<conjunto>.<csv|geojson|json>`, donde el conjunto es `rutas`, `hogares`, `barrios`, `ayuda`, `vehiculos`, `oficiales` o `riesgo`. Acepta `?desde=` (fecha ISO, hasta 31 días) y `?distrito=` (código INE). Caché de 60 s y 60 pedidos cada 10 minutos por conexión. Las columnas permitidas están en `shared/datos.ts`.
 - Los enlaces `/?d=0701` y `/?t=12` abren el mapa en ese distrito o en ese aviso.
