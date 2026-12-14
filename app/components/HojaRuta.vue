@@ -74,10 +74,6 @@ async function votar(voto: 'sigue' | 'libre') {
 </template>
 
 <style>
-.detalle {
-  display: grid;
-  gap: 16px;
-}
 .detalle-cabeza {
   display: flex;
   gap: 14px;
@@ -98,13 +94,6 @@ async function votar(voto: 'sigue' | 'libre') {
 .detalle-hora {
   font-size: 18px;
 }
-.detalle-comentario {
-  margin: 0;
-  padding: 14px 16px;
-  border-radius: var(--radio);
-  background: var(--fondo-2);
-  font-size: 17px;
-}
 .detalle-libres {
   margin: 0;
   font-weight: 600;
@@ -112,16 +101,5 @@ async function votar(voto: 'sigue' | 'libre') {
 .detalle-aclara {
   margin: 0;
   font-size: 15px;
-}
-.detalle-votos {
-  padding-top: 8px;
-}
-.votos {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
-.detalle-msg {
-  margin: 10px 0 0;
 }
 </style>

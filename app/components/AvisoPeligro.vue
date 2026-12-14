@@ -14,21 +14,3 @@ defineProps<{ distritoId?: string | null }>()
     </div>
   </Despliegue>
 </template>
-
-<style>
-.aviso-peligro {
-  display: grid;
-  gap: 12px;
-  padding: 16px;
-  border-radius: var(--radio);
-  background: #fff3cc;
-}
-.aviso-peligro-texto {
-  margin: 0;
-  font-size: 17px;
-}
-.aviso-peligro-pie {
-  margin: 0;
-  font-size: 14px;
-}
-</style>

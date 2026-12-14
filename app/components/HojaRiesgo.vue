@@ -63,12 +63,6 @@ const cercanos = computed(() =>
 .riesgo-reporte:hover {
   background: #ffe9a3;
 }
-.sin-reportes {
-  margin: 0;
-  padding: 14px 16px;
-  border-radius: var(--radio);
-  background: var(--fondo-2);
-}
 .riesgo-fuente {
   margin: 0;
   font-size: 14px;

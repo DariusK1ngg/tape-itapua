@@ -58,35 +58,6 @@ const tipoVisible = (nombre: string, tipo: TipoTelefono) => tipo === 'salud' && 
   grid-template-columns: minmax(0, 1fr);
   gap: 8px;
 }
-.llamar {
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  align-items: center;
-  gap: 12px;
-  min-height: 56px;
-  padding: 10px 16px;
-  border-radius: var(--radio);
-  background: var(--fondo-2);
-  color: var(--tinta);
-  text-decoration: none;
-  transition: background-color var(--t-corta) var(--ease);
-}
-.llamar:hover {
-  background: var(--fondo-3);
-}
-.llamar-nombre {
-  min-width: 0;
-  font-weight: 600;
-  line-height: 1.25;
-}
-.llamar-tipo {
-  font-weight: 400;
-  color: var(--tinta-suave);
-}
-.llamar-tel {
-  font-weight: 600;
-  white-space: nowrap;
-}
 .llamar-911 {
   grid-template-columns: auto auto 1fr;
   background: var(--vial);

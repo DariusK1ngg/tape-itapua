@@ -173,39 +173,10 @@ async function mandar() {
 </template>
 
 <style>
-.form {
-  display: grid;
-  gap: 24px;
-}
-.grupo {
-  border: 0;
-  margin: 0;
-  padding: 0;
-  min-width: 0;
-  display: grid;
-  gap: 8px;
-}
-.grupo > .etiqueta {
-  margin-bottom: 2px;
-}
-.etiqueta-chica {
-  margin: 4px 0 6px;
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--tinta-suave);
-}
 .sub {
   padding-top: 4px;
 }
 .operadoras {
   margin-top: 4px;
-}
-.contador {
-  justify-self: end;
-  font-size: 13px;
-}
-.nota {
-  margin: -8px 0 0;
-  font-size: 14px;
 }
 </style>

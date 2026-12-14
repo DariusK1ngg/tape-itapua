@@ -215,3 +215,132 @@ button {
     scroll-behavior: auto !important;
   }
 }
+
+/* Piezas compartidas por varias hojas (van acá porque las hojas cargan en diferido) */
+.llamar {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 10px 16px;
+  border-radius: var(--radio);
+  background: var(--fondo-2);
+  color: var(--tinta);
+  text-decoration: none;
+  transition: background-color var(--t-corta) var(--ease);
+}
+.llamar:hover {
+  background: var(--fondo-3);
+}
+.llamar-nombre {
+  min-width: 0;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.llamar-tipo {
+  font-weight: 400;
+  color: var(--tinta-suave);
+}
+.llamar-tel {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.aviso-peligro {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border-radius: var(--radio);
+  background: #fff3cc;
+}
+.aviso-peligro-texto {
+  margin: 0;
+  font-size: 17px;
+}
+.aviso-peligro-pie {
+  margin: 0;
+  font-size: 14px;
+}
+.sin-reportes {
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: var(--radio);
+  background: var(--fondo-2);
+}
+.detalle {
+  display: grid;
+  gap: 16px;
+}
+.detalle-comentario {
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: var(--radio);
+  background: var(--fondo-2);
+  font-size: 17px;
+}
+.detalle-votos {
+  padding-top: 8px;
+}
+.votos {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.detalle-msg {
+  margin: 10px 0 0;
+}
+.etiqueta {
+  display: block;
+  padding: 0;
+  margin-bottom: 10px;
+  font-weight: 600;
+  font-size: 17px;
+}
+.aviso-error {
+  margin: 0 0 10px;
+  color: #8f2020;
+  font-size: 15px;
+}
+.form {
+  display: grid;
+  gap: 24px;
+}
+.grupo {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  display: grid;
+  gap: 8px;
+}
+.grupo > .etiqueta {
+  margin-bottom: 2px;
+}
+.etiqueta-chica {
+  margin: 4px 0 6px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--tinta-suave);
+}
+.contador {
+  justify-self: end;
+  font-size: 13px;
+}
+.nota {
+  margin: -8px 0 0;
+  font-size: 14px;
+}
+.lista-move,
+.lista-enter-active,
+.lista-leave-active {
+  transition: transform var(--t-media) var(--ease), opacity var(--t-media) var(--ease);
+}
+.lista-enter-from,
+.lista-leave-to {
+  opacity: 0;
+  transform: translateY(8px);
+}
+.lista-leave-active {
+  position: absolute;
+  width: 100%;
+}

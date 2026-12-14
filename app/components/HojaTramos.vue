@@ -85,18 +85,4 @@ const alcanceTexto = computed({ get: () => alcance.value as string, set: (v) => 
 .tramos-vacio {
   margin-top: 16px;
 }
-.lista-move,
-.lista-enter-active,
-.lista-leave-active {
-  transition: transform var(--t-media) var(--ease), opacity var(--t-media) var(--ease);
-}
-.lista-enter-from,
-.lista-leave-to {
-  opacity: 0;
-  transform: translateY(8px);
-}
-.lista-leave-active {
-  position: absolute;
-  width: 100%;
-}
 </style>

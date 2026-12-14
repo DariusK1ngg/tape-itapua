@@ -48,13 +48,6 @@ const nombreLugar = computed(() => {
   padding: 0;
   min-width: 0;
 }
-.etiqueta {
-  display: block;
-  padding: 0;
-  margin-bottom: 10px;
-  font-weight: 600;
-  font-size: 17px;
-}
 .lugar-elegido {
   margin: -4px 0 10px;
   color: var(--tinta-suave);
@@ -68,10 +61,5 @@ const nombreLugar = computed(() => {
 .lugar-botones .btn {
   padding: 0 12px;
   font-size: 16px;
-}
-.aviso-error {
-  margin: 0 0 10px;
-  color: #8f2020;
-  font-size: 15px;
 }
 </style>
