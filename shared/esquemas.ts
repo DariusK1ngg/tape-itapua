@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { OBJETOS_FOTO } from './foto'
 
 import {
   FUENTES_OFICIALES, LIMITES_ITAPUA, LUZ_DESDE, MOTIVOS_DENUNCIA, OPERADORAS, RAPIDOS, TIPOS_AYUDA, TIPOS_OFICIAL, TIPOS_RUTA, TIPOS_VEHICULO,
@@ -139,4 +140,11 @@ export const albergueSchema = z.object({
   detalle: texto(200).optional().transform((v) => v || undefined),
   fuente: z.enum(FUENTES_OFICIALES),
   fuenteUrl: z.url({ protocol: /^https?$/ }),
+})
+
+// Campos que acompañan a la foto (van en un formulario multipart, por eso el id llega como texto)
+export const fotoSchema = z.object({
+  dispositivo: dispositivoSchema,
+  objeto: z.enum(OBJETOS_FOTO),
+  id: z.coerce.number().int().positive(),
 })

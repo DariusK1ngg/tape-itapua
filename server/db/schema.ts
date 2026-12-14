@@ -193,3 +193,24 @@ export const avisosOficiales = pgTable('avisos_oficiales', {
   vigenteHasta: timestamp({ withTimezone: true }).notNull(),
   activo: boolean().notNull().default(true),
 })
+
+export const objetoFotoEnum = pgEnum('objeto_foto', ['ruta', 'hogar', 'ayuda', 'vehiculo'])
+export const estadoFotoEnum = pgEnum('estado_foto', ['pendiente', 'aprobada', 'rechazada'])
+
+// Fotos de los vecinos. El archivo vive en Supabase Storage (bucket privado "fotos") y solo se muestra aprobada.
+export const fotos = pgTable('fotos', {
+  id: bigint({ mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+  creado: ahora(),
+  objeto: objetoFotoEnum().notNull(),
+  objetoId: bigint({ mode: 'number' }).notNull(),
+  dispositivo: varchar({ length: 64 }).notNull(),
+  ipHash: varchar({ length: 64 }).notNull(),
+  archivo: varchar({ length: 120 }).notNull(),
+  bytes: integer().notNull(),
+  estado: estadoFotoEnum().notNull().default('pendiente'),
+  revisado: timestamp({ withTimezone: true }),
+  revisor: uuid(),
+}, (t) => [
+  index('fotos_objeto_idx').on(t.objeto, t.objetoId),
+  index('fotos_estado_idx').on(t.estado, t.creado),
+])

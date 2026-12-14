@@ -22,9 +22,10 @@ export async function resumenDe(tipo: 'distrito' | 'barrio', id: string): Promis
   return resumirZona(estado, { tipo, id, nombre, distrito: distrito.nombre, distritoId }, nombres, new Date())
 }
 
-export async function tramoDe(id: number): Promise<{ tramo: RutaPublica | null; distrito: string }> {
+export async function tramoDe(id: number): Promise<{ tramo: RutaPublica | null; distrito: string; fotos: number[] }> {
   const estado = await leerEstado()
   const tramo = estado.rutas.find((r) => r.id === id) ?? null
   const distrito = distritosLista.find((d) => d.id === tramo?.d)?.nombre ?? 'Itapúa'
-  return { tramo, distrito }
+  const fotos = tramo ? (estado.fotos ?? []).filter((f) => f.o === 'ruta' && f.oid === id).map((f) => f.id) : []
+  return { tramo, distrito, fotos }
 }

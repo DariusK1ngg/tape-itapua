@@ -95,6 +95,15 @@ export interface Estado {
   ayuda: AyudaPublica[]
   vehiculos: VehiculoPublico[]
   oficiales: OficialPublico[]
+  // Solo las aprobadas por la moderación. Opcional: los estados guardados antes de las fotos no la traen
+  fotos?: FotoPublica[]
+}
+
+// La imagen se pide a /api/fotos/<id>; acá solo va a qué aviso pertenece
+export interface FotoPublica {
+  id: number
+  o: 'ruta' | 'hogar' | 'ayuda' | 'vehiculo'
+  oid: number
 }
 
 export const NOMBRE_TIPO_RUTA: Record<TipoRuta, string> = {

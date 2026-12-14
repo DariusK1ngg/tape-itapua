@@ -1,5 +1,5 @@
 import { AYUDA, HORA, redondearPublico } from '#shared/reglas'
-import type { AyudaPublica, Estado, HogarPublico, OficialPublico, RiesgoPublico, RutaPublica, VehiculoPublico } from '#shared/tipos'
+import type { AyudaPublica, Estado, FotoPublica, HogarPublico, OficialPublico, RiesgoPublico, RutaPublica, VehiculoPublico } from '#shared/tipos'
 import type { avisosOficiales, puntosAyuda, reportesHogar, reportesRuta, vehiculos } from '../db/schema'
 
 // El pooler de transacciones puede devolver las fechas y los números como texto
@@ -144,7 +144,11 @@ export async function leerEstado(): Promise<Estado> {
           vigente_hasta as "vigenteHasta"
         from avisos_oficiales
         where activo and vigente_hasta > now()
-        order by creado desc limit 200) x), '[]')
+        order by creado desc limit 200) x), '[]'),
+      'fotos', coalesce((select json_agg(x) from (
+        select id, objeto as o, objeto_id as oid from fotos
+        where estado = 'aprobada' and creado > now() - interval '7 days'
+        order by creado desc limit 500) x), '[]')
     ) as e`
   const e = fila!.e
   type Riesgo = { id: number; nombre: string; detalle: string; lat: number; lng: number; distritoId: string; ruta: string | null; aVerificar: boolean }
@@ -158,5 +162,6 @@ export async function leerEstado(): Promise<Estado> {
     ayuda: (e.ayuda as FilaAyuda[]).map(ayudaPublica),
     vehiculos: (e.vehiculos as FilaVehiculo[]).map(vehiculoPublico),
     oficiales: (e.oficiales as FilaOficial[]).map(oficialPublico),
+    fotos: (e.fotos as FotoPublica[]).map((f) => ({ id: Number(f.id), o: f.o, oid: Number(f.oid) })),
   }
 }
