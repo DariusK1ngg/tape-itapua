@@ -11,9 +11,10 @@
     "typecheck": "nuxt typecheck",
     "test": "vitest run",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "node --env-file=.env.local scripts/migrar.mjs",
-    "db:seed": "node --env-file=.env.local scripts/seed.mjs",
-    "geo": "node scripts/geo.mjs"
+    "db:migrate": "node --env-file-if-exists=.env.local scripts/migrar.mjs",
+    "db:seed": "node --env-file-if-exists=.env.local scripts/seed.mjs",
+    "geo": "node scripts/geo.mjs",
+    "vercel-build": "node scripts/migrar.mjs && node scripts/seed.mjs && nuxt build"
   },
   "dependencies": {
     "@phosphor-icons/vue": "^2.2.1",
@@ -33,6 +34,7 @@
     "drizzle-kit": "^0.31.11",
     "mapshaper": "^0.8.23",
     "typescript": "^5.9.3",
+    "vercel": "^69.1.0",
     "vitest": "^5.1.2",
     "vue-tsc": "^3.4.1"
   }

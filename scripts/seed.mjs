@@ -2,9 +2,15 @@ import { readFileSync } from 'node:fs'
 import postgres from 'postgres'
 
 // Carga o actualiza los puntos de riesgo conocidos. Se puede correr varias veces.
-const url = process.env.DATABASE_URL_MIGRAR || process.env.DATABASE_URL
-if (!url) throw new Error('Falta DATABASE_URL')
-const sql = postgres(url, { max: 1, prepare: false })
+// En Vercel corre antes del build. Usa el pooler (IPv4); la conexión directa de Supabase es solo IPv6.
+const url = process.env.DATABASE_URL_MIGRAR || process.env.POSTGRES_URL || process.env.DATABASE_URL
+if (!url) {
+  console.log('Sin URL de base: se saltea')
+  process.exit(0)
+}
+const limpia = new URL(url)
+limpia.search = ''
+const sql = postgres(limpia.toString(), { max: 1, prepare: false, ssl: 'require' })
 const puntos = JSON.parse(readFileSync('server/datos/riesgo.json', 'utf8'))
 
 for (const p of puntos) {

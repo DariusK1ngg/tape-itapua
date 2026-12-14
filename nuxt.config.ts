@@ -20,12 +20,13 @@ export default defineNuxtConfig({
     },
   },
 
+  // Acepta los nombres que crea la integración Supabase de Vercel; NUXT_* tiene prioridad en tiempo de ejecución.
   runtimeConfig: {
-    supabaseServiceRoleKey: '',
-    ipSalt: '',
+    supabaseServiceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY ?? '',
+    ipSalt: process.env.SUPABASE_JWT_SECRET ?? '',
     public: {
-      supabaseUrl: '',
-      supabaseAnonKey: '',
+      supabaseUrl: process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL ?? '',
+      supabaseAnonKey: process.env.SUPABASE_ANON_KEY ?? process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? '',
       siteUrl: 'https://tape-itapua.vercel.app',
       teselasUrl: '',
       teselasAtribucion: '',

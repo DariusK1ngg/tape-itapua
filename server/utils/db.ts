@@ -2,13 +2,20 @@ import postgres from 'postgres'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import * as schema from '../db/schema'
 
+// La URL de la integración trae parámetros propios (supa=...) que Postgres no reconoce
+export function limpiarUrl(url: string) {
+  const u = new URL(url)
+  u.search = ''
+  return u.toString()
+}
+
 let instancia: ReturnType<typeof crear> | undefined
 
 function crear() {
-  const url = process.env.DATABASE_URL
+  const url = process.env.DATABASE_URL || process.env.POSTGRES_URL
   if (!url) throw createError({ statusCode: 503, statusMessage: 'Base de datos no configurada' })
   // Pooler de transacciones de Supabase: sin sentencias preparadas y pocas conexiones por función
-  const cliente = postgres(url, { prepare: false, max: 3, idle_timeout: 20, connect_timeout: 8 })
+  const cliente = postgres(limpiarUrl(url), { prepare: false, max: 3, idle_timeout: 20, connect_timeout: 8, ssl: 'require' })
   return { sql: cliente, db: drizzle(cliente, { schema, casing: 'snake_case' }) }
 }
 

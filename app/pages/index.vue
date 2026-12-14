@@ -146,6 +146,7 @@ useSeoMeta({
           <PhWifiSlash :size="16" aria-hidden="true" />
           Sin conexión. Datos de {{ horaDatos ?? 'antes' }}
         </template>
+        <template v-else-if="conexion === 'error'">No pudimos traer datos nuevos{{ horaDatos ? `. Los que ves son de ${horaDatos}` : '' }}. Reintentando…</template>
         <template v-else-if="horaDatos">Datos de {{ horaDatos }}</template>
         <template v-else>Cargando datos…</template>
         <template v-if="pendientes.length"> · {{ pendientes.length }} sin enviar</template>

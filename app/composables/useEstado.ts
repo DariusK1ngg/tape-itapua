@@ -4,7 +4,7 @@ const CLAVE_GUARDADO = 'tape:estado'
 const POLL_MS = 30_000
 const REFRESCO_COMPLETO_MS = 180_000
 
-type Conexion = 'cargando' | 'en-vivo' | 'consultando' | 'sin-conexion'
+type Conexion = 'cargando' | 'en-vivo' | 'consultando' | 'sin-conexion' | 'error'
 
 let iniciado = false
 let temporizador: ReturnType<typeof setTimeout> | undefined
@@ -23,9 +23,9 @@ export function useEstado() {
       try {
         localStorage.setItem(CLAVE_GUARDADO, JSON.stringify(e))
       } catch {}
-      if (conexion.value === 'sin-conexion' || conexion.value === 'cargando') conexion.value = canalVivo ? 'en-vivo' : 'consultando'
+      if (conexion.value !== 'en-vivo') conexion.value = canalVivo ? 'en-vivo' : 'consultando'
     } catch {
-      if (!navigator.onLine) conexion.value = 'sin-conexion'
+      conexion.value = navigator.onLine ? 'error' : 'sin-conexion'
     }
   }
 
