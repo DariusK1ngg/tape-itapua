@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { PhCrosshair, PhMapTrifold } from '@phosphor-icons/vue'
-import { LIMITES_ITAPUA } from '#shared/esquemas'
+import { LIMITES_ITAPUA } from '#shared/constantes'
 
 const props = defineProps<{ pregunta: string }>()
 const emit = defineEmits<{ mapa: [] }>()

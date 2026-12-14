@@ -1,6 +1,6 @@
 import { createApp, h, type Component } from 'vue'
 import { PhBarricade, PhBridge, PhPath, PhTree, PhWaves, PhWarning } from '@phosphor-icons/vue'
-import type { TipoRuta } from '#shared/esquemas'
+import type { TipoRuta } from '#shared/constantes'
 
 export const ICONO_RUTA: Record<TipoRuta, Component> = {
   agua: PhWaves,

@@ -29,6 +29,18 @@ const verRuta = ref(false)
 const verRiesgo = ref(false)
 const aviso = ref<string | null>(null)
 
+// Cada hoja se descarga la primera vez que se abre; así la carga inicial queda liviana en 3G
+const montadas = reactive({ reportar: false, distritos: false, emergencia: false, tramos: false, ruta: false, riesgo: false, acerca: false })
+watchEffect(() => {
+  if (reportarAbierto.value) montadas.reportar = true
+  if (verDistritos.value) montadas.distritos = true
+  if (verEmergencia.value) montadas.emergencia = true
+  if (verTramos.value) montadas.tramos = true
+  if (verRuta.value) montadas.ruta = true
+  if (verRiesgo.value) montadas.riesgo = true
+  if (verAcerca.value) montadas.acerca = true
+})
+
 const rutas = computed(() => estado.value?.rutas ?? [])
 const rutaElegida = computed(() => rutas.value.find((r) => r.id === rutaId.value) ?? null)
 const riesgoElegido = computed(() => estado.value?.riesgo.find((r) => r.id === riesgoId.value) ?? null)
@@ -98,6 +110,9 @@ watch(aviso, (a) => a && setTimeout(() => (aviso.value = null), 4500))
 onMounted(async () => {
   iniciarEstado()
   iniciarEnvios()
+  // Con la red libre, se adelanta la descarga de las hojas para que abran al instante
+  const despues = (fn: () => void) => ('requestIdleCallback' in window ? requestIdleCallback(fn, { timeout: 6000 }) : setTimeout(fn, 4000))
+  despues(() => prefetchComponents(['HojaEmergencia', 'HojaReportar', 'HojaRuta', 'HojaRiesgo', 'HojaTramos', 'HojaDistritos']))
   try {
     const p = await navigator.permissions?.query({ name: 'geolocation' })
     if (p?.state === 'granted') {
@@ -214,13 +229,13 @@ useSeoMeta({
       <PhInfo :size="20" />
     </button>
 
-    <HojaReportar @mapa="elegirEnMapa" @unido="alUnir" />
-    <HojaDistritos v-model:abierto="verDistritos" :actual="distritoActual.id" :conteo="conteoPorDistrito" @elegir="irADistrito" />
-    <HojaEmergencia v-model:abierto="verEmergencia" :distrito-id="distritoActual.id" />
-    <HojaTramos v-model:abierto="verTramos" :rutas="rutas" :distrito-id="distritoActual.id" @ruta="abrirRuta" />
-    <HojaRuta v-model:abierto="verRuta" :ruta="rutaElegida" />
-    <HojaRiesgo v-model:abierto="verRiesgo" :punto="riesgoElegido" :rutas="rutas" @avisar="avisarEnRiesgo" @ruta="abrirRuta" />
-    <HojaAcerca v-model:abierto="verAcerca" @actualizar="traer" />
+    <LazyHojaReportar v-if="montadas.reportar" @mapa="elegirEnMapa" @unido="alUnir" />
+    <LazyHojaDistritos v-if="montadas.distritos" v-model:abierto="verDistritos" :actual="distritoActual.id" :conteo="conteoPorDistrito" @elegir="irADistrito" />
+    <LazyHojaEmergencia v-if="montadas.emergencia" v-model:abierto="verEmergencia" :distrito-id="distritoActual.id" />
+    <LazyHojaTramos v-if="montadas.tramos" v-model:abierto="verTramos" :rutas="rutas" :distrito-id="distritoActual.id" @ruta="abrirRuta" />
+    <LazyHojaRuta v-if="montadas.ruta" v-model:abierto="verRuta" :ruta="rutaElegida" />
+    <LazyHojaRiesgo v-if="montadas.riesgo" v-model:abierto="verRiesgo" :punto="riesgoElegido" :rutas="rutas" @avisar="avisarEnRiesgo" @ruta="abrirRuta" />
+    <LazyHojaAcerca v-if="montadas.acerca" v-model:abierto="verAcerca" @actualizar="traer" />
   </main>
 </template>
 

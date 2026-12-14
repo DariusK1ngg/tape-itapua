@@ -16,6 +16,7 @@ export default defineNuxtConfig({
       link: [
         { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' },
         { rel: 'preload', href: '/fonts/switzer-400.woff2', as: 'font', type: 'font/woff2', crossorigin: '' },
+        { rel: 'preconnect', href: 'https://tile.openstreetmap.org', crossorigin: '' },
       ],
     },
   },

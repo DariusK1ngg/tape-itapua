@@ -1,4 +1,4 @@
-import type { TipoRuta } from './esquemas'
+import type { TipoRuta } from './constantes'
 import type { DatoHogar } from './reglas'
 
 // Lo que sale en público. Nunca incluye dispositivo, IP, comentario del hogar ni la ubicación exacta.

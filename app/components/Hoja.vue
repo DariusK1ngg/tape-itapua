@@ -9,10 +9,10 @@ defineProps<{ titulo: string; tituloOculto?: boolean; descripcion?: string; anch
 <template>
   <DialogRoot v-model:open="abierto">
     <DialogPortal>
-      <Transition name="velo">
+      <Transition name="velo" appear>
         <DialogOverlay class="velo" />
       </Transition>
-      <Transition name="hoja">
+      <Transition name="hoja" appear>
         <DialogContent class="hoja" :class="{ ancha }" :aria-describedby="descripcion ? undefined : undefined">
           <div class="manija" aria-hidden="true" />
           <div class="hoja-cabeza" :class="{ oculta: tituloOculto }">

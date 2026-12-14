@@ -25,6 +25,8 @@ let capaBarrios: Leaflet.LayerGroup
 let capaNombres: Leaflet.LayerGroup
 let yo: Leaflet.CircleMarker | undefined
 let L: typeof Leaflet
+// La descarga de Leaflet empieza ya, en paralelo con el resto de la página
+const cargaLeaflet = import.meta.client ? import('leaflet') : null
 let renderer: Leaflet.Canvas
 const marcadoresRuta = new Map<number, { m: Leaflet.Marker; firma: string }>()
 const puntosHogar = new Map<number, Leaflet.CircleMarker>()
@@ -197,7 +199,7 @@ function marcarYo(lat: number, lng: number, precision: number) {
 defineExpose({ irA, irADistrito, centro, marcarYo })
 
 onMounted(async () => {
-  const mod = await import('leaflet')
+  const mod = await cargaLeaflet!
   L = ((mod as { default?: typeof Leaflet }).default ?? mod) as typeof Leaflet
   renderer = L.canvas({ padding: 0.3 })
   mapa = L.map(el.value!, {
@@ -236,14 +238,22 @@ onMounted(async () => {
   capaRutas = L.layerGroup()
   aplicarCapa()
 
-  $fetch<GeoJSON.FeatureCollection>('/geo/distritos.json')
-    .then((fc) =>
-      L.geoJSON(fc, {
-        interactive: false,
-        style: { color: '#16201e', weight: 1.4, opacity: 0.55, fill: false },
-      }).addTo(mapa).bringToBack(),
-    )
-    .catch(() => {})
+  // Los límites se piden cuando el mapa base ya cargó, para no competir con las teselas
+  let limitesPedidos = false
+  const pedirLimites = () => {
+    if (limitesPedidos) return
+    limitesPedidos = true
+    $fetch<GeoJSON.FeatureCollection>('/geo/distritos.json')
+      .then((fc) =>
+        L.geoJSON(fc, {
+          interactive: false,
+          style: { color: '#16201e', weight: 1.4, opacity: 0.55, fill: false },
+        }).addTo(mapa).bringToBack(),
+      )
+      .catch(() => {})
+  }
+  fondo.once('load', pedirLimites)
+  setTimeout(pedirLimites, 4000)
 
   const alMover = () => {
     const c = mapa.getCenter()
