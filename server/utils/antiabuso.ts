@@ -8,25 +8,32 @@ export function hashIp(event: H3Event): string {
   return createHash('sha256').update(`${sal}:${ip}`).digest('hex').slice(0, 32)
 }
 
-// Cuenta envíos en una ventana fija. Devuelve false si se pasó del máximo.
-export async function permitir(clave: string, segundos: number, maximo: number): Promise<boolean> {
+// Cuenta envíos en ventanas fijas. Todos los contadores van en un solo INSERT (una consulta por pedido).
+export async function permitirVarios(reglas: { clave: string; segundos: number; maximo: number }[]): Promise<boolean[]> {
   const { sql } = usarDb()
-  const [fila] = await sql<{ cuenta: number }[]>`
+  const filas = reglas.map((r) => [r.clave, r.segundos])
+  const res = await sql<{ clave: string; cuenta: number }[]>`
     insert into limites (clave, ventana, cuenta)
-    values (${clave}, to_timestamp(floor(extract(epoch from now()) / ${segundos}) * ${segundos}), 1)
+    select v.clave, to_timestamp(floor(extract(epoch from now()) / v.seg::int) * v.seg::int), 1
+    from (values ${sql(filas)}) as v(clave, seg)
     on conflict (clave, ventana) do update set cuenta = limites.cuenta + 1
-    returning cuenta`
-  return (fila?.cuenta ?? 1) <= maximo
+    returning clave, cuenta`
+  return reglas.map((r) => (res.find((x) => x.clave === r.clave)?.cuenta ?? 1) <= r.maximo)
+}
+
+export async function permitir(clave: string, segundos: number, maximo: number): Promise<boolean> {
+  const [ok] = await permitirVarios([{ clave, segundos, maximo }])
+  return ok ?? true
 }
 
 // Un envío por minuto por dispositivo. Por IP el tope es más alto porque
 // Tigo, Personal y Claro comparten la misma IP entre muchos celulares.
 export async function controlarEnvio(event: H3Event, dispositivo: string, tipo: string) {
   const ip = hashIp(event)
-  const [porDispositivo, porIp, global] = await Promise.all([
-    permitir(`d:${tipo}:${dispositivo}`, 60, 1),
-    permitir(`i:${ip}`, 600, 40),
-    permitir('global', 60, 600),
+  const [porDispositivo, porIp, global] = await permitirVarios([
+    { clave: `d:${tipo}:${dispositivo}`, segundos: 60, maximo: 1 },
+    { clave: `i:${ip}`, segundos: 600, maximo: 40 },
+    { clave: 'global', segundos: 60, maximo: 600 },
   ])
   if (!porDispositivo) throw createError({ statusCode: 429, statusMessage: 'Esperá un minuto antes de enviar otro reporte.' })
   if (!porIp || !global) throw createError({ statusCode: 429, statusMessage: 'Hay muchos envíos ahora. Probá de nuevo en unos minutos.' })

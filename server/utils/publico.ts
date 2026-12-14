@@ -102,53 +102,56 @@ export function oficialPublico(o: FilaOficial): OficialPublico {
   }
 }
 
+// Una sola consulta que arma todo el estado en JSON. Con el pooler de transacciones de Supabase
+// es más seguro que varias consultas en paralelo sobre pocas conexiones.
 export async function leerEstado(): Promise<Estado> {
-  const { sql, db } = usarDb()
-  const [hogares, rutas, riesgo, ayuda, autos, oficiales] = await Promise.all([
-    sql<FilaHogar[]>`
-      select distinct on (dispositivo) id, creado, lat, lng, distrito_id as "distritoId", barrio_id as "barrioId", luz,
-        luz_desde as "luzDesde", agua, agua_casa as "aguaCasa", senal, operadora
-      from reportes_hogar
-      where creado > now() - interval '24 hours' and not oculto
-      order by dispositivo, creado desc`,
-    sql<FilaRuta[]>`
-      select id, tipo, lat, lng, distrito_id as "distritoId", comentario, creado, actualizado, vence,
-        confirmaciones, libres, riesgo_id as "riesgoId"
-      from reportes_ruta
-      where vence > now() and not cerrado and not oculto
-      order by actualizado desc
-      limit 1000`,
-    db.query.puntosRiesgo.findMany({ where: (p, { eq }) => eq(p.activo, true) }),
-    sql<FilaAyuda[]>`
-      select id, nombre, tipos::text[] as tipos, detalle, horario, lat, lng, distrito_id as "distritoId", oficial, fuente,
-        fuente_url as "fuenteUrl", creado, vence, confirmaciones, no_esta as "noEsta"
-      from puntos_ayuda
-      where vence > now() and not cerrado and not oculto
-      limit 1000`,
-    // Columnas elegidas a mano: el teléfono no se lee acá
-    sql<FilaVehiculo[]>`
-      select id, tipo, capacidad, zona, distritos, horario, contacto, lat, lng, verificado, renovado, vence
-      from vehiculos
-      where vence > now() and not oculto and not en_revision
-      order by verificado desc, renovado desc
-      limit 1000`,
-    sql<FilaOficial[]>`
-      select id, tipo, titulo, detalle, fuente, fuente_url as "fuenteUrl", lat, lng, distrito_id as "distritoId", creado,
-        vigente_hasta as "vigenteHasta"
-      from avisos_oficiales
-      where activo and vigente_hasta > now()
-      order by creado desc
-      limit 200`,
-  ])
+  const { sql } = usarDb()
+  const [fila] = await sql<{ e: Record<string, unknown[]> }[]>`
+    select json_build_object(
+      'hogares', coalesce((select json_agg(x) from (
+        select distinct on (dispositivo) id, creado, lat, lng, distrito_id as "distritoId", barrio_id as "barrioId", luz,
+          luz_desde as "luzDesde", agua, agua_casa as "aguaCasa", senal, operadora
+        from reportes_hogar
+        where creado > now() - interval '24 hours' and not oculto
+        order by dispositivo, creado desc) x), '[]'),
+      'rutas', coalesce((select json_agg(x) from (
+        select id, tipo, lat, lng, distrito_id as "distritoId", comentario, creado, actualizado, vence,
+          confirmaciones, libres, riesgo_id as "riesgoId"
+        from reportes_ruta
+        where vence > now() and not cerrado and not oculto
+        order by actualizado desc limit 1000) x), '[]'),
+      'riesgo', coalesce((select json_agg(x) from (
+        select id, nombre, detalle, lat, lng, distrito_id as "distritoId", ruta, a_verificar as "aVerificar"
+        from puntos_riesgo where activo order by id) x), '[]'),
+      'ayuda', coalesce((select json_agg(x) from (
+        select id, nombre, tipos, detalle, horario, lat, lng, distrito_id as "distritoId", oficial, fuente,
+          fuente_url as "fuenteUrl", creado, vence, confirmaciones, no_esta as "noEsta"
+        from puntos_ayuda
+        where vence > now() and not cerrado and not oculto limit 1000) x), '[]'),
+      -- Columnas elegidas a mano: el teléfono no se lee acá
+      'vehiculos', coalesce((select json_agg(x) from (
+        select id, tipo, capacidad, zona, distritos, horario, contacto, lat, lng, verificado, renovado, vence
+        from vehiculos
+        where vence > now() and not oculto and not en_revision
+        order by verificado desc, renovado desc limit 1000) x), '[]'),
+      'oficiales', coalesce((select json_agg(x) from (
+        select id, tipo, titulo, detalle, fuente, fuente_url as "fuenteUrl", lat, lng, distrito_id as "distritoId", creado,
+          vigente_hasta as "vigenteHasta"
+        from avisos_oficiales
+        where activo and vigente_hasta > now()
+        order by creado desc limit 200) x), '[]')
+    ) as e`
+  const e = fila!.e
+  type Riesgo = { id: number; nombre: string; detalle: string; lat: number; lng: number; distritoId: string; ruta: string | null; aVerificar: boolean }
   return {
     generado: new Date().toISOString(),
-    hogares: hogares.map(hogarPublico),
-    rutas: rutas.map(rutaPublica),
-    riesgo: riesgo.map(
+    hogares: (e.hogares as FilaHogar[]).map(hogarPublico),
+    rutas: (e.rutas as FilaRuta[]).map(rutaPublica),
+    riesgo: (e.riesgo as Riesgo[]).map(
       (p): RiesgoPublico => ({ id: p.id, nombre: p.nombre, detalle: p.detalle, lat: p.lat, lng: p.lng, d: p.distritoId, ruta: p.ruta, aVerificar: p.aVerificar }),
     ),
-    ayuda: ayuda.map(ayudaPublica),
-    vehiculos: autos.map(vehiculoPublico),
-    oficiales: oficiales.map(oficialPublico),
+    ayuda: (e.ayuda as FilaAyuda[]).map(ayudaPublica),
+    vehiculos: (e.vehiculos as FilaVehiculo[]).map(vehiculoPublico),
+    oficiales: (e.oficiales as FilaOficial[]).map(oficialPublico),
   }
 }

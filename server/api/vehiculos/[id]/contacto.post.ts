@@ -10,7 +10,10 @@ export default defineEventHandler(async (event) => {
   const d = await leerValidado(event, dispositivoSoloSchema)
   if (!d) throw createError({ statusCode: 400, statusMessage: 'Pedido inválido' })
   const ip = hashIp(event)
-  const [porCelular, porIp] = await Promise.all([permitir(`c:${d.dispositivo}`, 600, 10), permitir(`ci:${ip}`, 600, 60)])
+  const [porCelular, porIp] = await permitirVarios([
+    { clave: `c:${d.dispositivo}`, segundos: 600, maximo: 10 },
+    { clave: `ci:${ip}`, segundos: 600, maximo: 60 },
+  ])
   if (!porCelular || !porIp) throw createError({ statusCode: 429, statusMessage: 'Pediste muchos contactos seguidos. Esperá unos minutos.' })
   const { sql } = usarDb()
   const [v] = await sql<{ telefono: string; contacto: 'whatsapp' | 'llamada' }[]>`
