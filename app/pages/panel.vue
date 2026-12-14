@@ -8,6 +8,7 @@ import { FUENTES_OFICIALES, TIPOS_OFICIAL, type OPERADORAS, type TipoAyuda, type
 import { mensajeErrorClave, mensajeErrorEnlace, mensajeErrorIngreso, reglasClave, validarClaveNueva } from '~/utils/auth'
 import { DISTRITOS } from '~/utils/distritos'
 import { ICONO_OFICIAL, ICONO_RUTA, ICONO_VEHICULO } from '~/utils/iconos'
+import { ajustarPagina, paginar } from '~/utils/paginacion'
 import type { ItemEditable } from '~/components/PanelEditar.vue'
 
 useHead({ title: 'Moderación · Tape Itapúa', meta: [{ name: 'robots', content: 'noindex' }] })
@@ -35,6 +36,7 @@ interface Cola {
   ayuda: { id: number; nombre: string; tipos: TipoAyuda[]; detalle: string | null; horario: string | null; oficial: boolean; lat: number; lng: number; distritoId: string | null }[]
   oficiales: { id: number; tipo: TipoOficial; titulo: string; detalle: string | null; fuente: string; fuenteUrl: string; lat: number | null; lng: number | null; distritoId: string | null; vigenteHasta: string }[]
   registro: { creado: string; accion: string; objeto: string; objetoId: string; detalle: string | null }[]
+  registroTotal?: number
   fotos: FotoMod[]
 }
 interface RespuestaCola extends Partial<Cola> {
@@ -67,23 +69,44 @@ const enlaceEnviado = ref(false)
 const error = ref<string | null>(null)
 const leerSeccion = (v: unknown): Seccion => (SECCIONES.includes(v as Seccion) ? (v as Seccion) : 'revisar')
 const leerCapa = (v: unknown): CapaMod => (CAPAS.includes(v as CapaMod) ? (v as CapaMod) : 'rutas')
+const leerPagina = (v: unknown): number => {
+  const n = Number(v)
+  return Number.isInteger(n) && n >= 1 ? n : 1
+}
+const POR_PAGINA_REVISAR = 12
+const POR_PAGINA_MAPA = 15
+const POR_PAGINA_FOTOS = 12
+const POR_PAGINA_REGISTRO = 20
+
 const seccion = ref<Seccion>(leerSeccion(route.query.s))
 const seccionTexto = computed({ get: () => seccion.value as string, set: (v) => (seccion.value = v as Seccion) })
 const capa = ref<CapaMod>(leerCapa(route.query.c))
 const capaTexto = computed({ get: () => capa.value as string, set: (v) => (capa.value = v as CapaMod) })
+const pagina = ref<number>(leerPagina(route.query.p))
+const registroItems = ref<Cola['registro']>([])
+const registroTotal = ref(0)
+const cargandoRegistro = ref(false)
 
-watch([seccion, capa], ([s, c]) => {
+let sincronizandoRuta = false
+watch([seccion, capa], () => {
+  if (!sincronizandoRuta) pagina.value = 1
+})
+watch([seccion, capa, pagina], ([s, c, p]) => {
   if (!import.meta.client) return
   const query: Record<string, string> = {}
   if (s !== 'revisar') query.s = s
   if (s === 'mapa' && c !== 'rutas') query.c = c
-  if (route.query.s !== query.s || route.query.c !== query.c) {
+  if (p > 1 && s !== 'publicar') query.p = String(p)
+  if (route.query.s !== query.s || route.query.c !== query.c || route.query.p !== query.p) {
     router.replace({ query })
   }
 })
-watch(() => [route.query.s, route.query.c], ([s, c]) => {
+watch(() => [route.query.s, route.query.c, route.query.p], ([s, c, p]) => {
+  sincronizandoRuta = true
   seccion.value = leerSeccion(s)
   capa.value = leerCapa(c)
+  pagina.value = leerPagina(p)
+  nextTick(() => (sincronizandoRuta = false))
 })
 
 const MOTIVO: Record<string, string> = { cobra: 'Cobra por la ayuda', no_responde: 'No responde', otro: 'Otra cosa' }
@@ -101,6 +124,20 @@ const sinVerificar = computed(() => (cola.value?.sinVerificar ?? []).filter((v) 
 const riesgoPendiente = computed(() => (cola.value?.riesgo ?? []).filter((p) => p.aVerificar && !ocultos.has(clave('riesgo', p.id)) && !resueltos.has(clave('riesgo', p.id))))
 const fotosPendientes = computed(() => (cola.value?.fotos ?? []).filter((f) => f.estado === 'pendiente' && !ocultos.has(clave('foto', f.id)) && !resueltos.has(clave('foto', f.id))))
 const pendientes = computed(() => fotosPendientes.value.length + denuncias.value.length + sinVerificar.value.length + riesgoPendiente.value.length)
+
+type ItemRevisar =
+  | { tipo: 'foto'; key: string; dato: FotoMod }
+  | { tipo: 'denuncia'; key: string; dato: VehiculoMod }
+  | { tipo: 'vehiculo'; key: string; dato: VehiculoMod }
+  | { tipo: 'riesgo'; key: string; dato: Cola['riesgo'][number] }
+
+const pendientesLista = computed<ItemRevisar[]>(() => [
+  ...fotosPendientes.value.map((dato) => ({ tipo: 'foto' as const, key: `f${dato.id}`, dato })),
+  ...denuncias.value.map((dato) => ({ tipo: 'denuncia' as const, key: `d${dato.id}`, dato })),
+  ...sinVerificar.value.map((dato) => ({ tipo: 'vehiculo' as const, key: `v${dato.id}`, dato })),
+  ...riesgoPendiente.value.map((dato) => ({ tipo: 'riesgo' as const, key: `r${dato.id}`, dato })),
+])
+const revisarPagina = computed(() => paginar(pendientesLista.value, pagina.value, POR_PAGINA_REVISAR))
 
 // Qué muestra la foto, en palabras, para decidir rápido
 function deQueEs(f: FotoMod) {
@@ -130,6 +167,51 @@ const vigentes = computed(() => ({
 const totalVigentes = computed(
   () => vigentes.value.rutas.length + vigentes.value.ayuda.length + vigentes.value.vehiculos.length + vigentes.value.hogares.length + vigentes.value.oficiales.length + vigentes.value.fotos.length,
 )
+const porPaginaMapa = computed(() => (capa.value === 'fotos' ? POR_PAGINA_FOTOS : POR_PAGINA_MAPA))
+const mapaPagina = computed(() => ({
+  rutas: paginar(vigentes.value.rutas, pagina.value, POR_PAGINA_MAPA),
+  ayuda: paginar(vigentes.value.ayuda, pagina.value, POR_PAGINA_MAPA),
+  vehiculos: paginar(vigentes.value.vehiculos, pagina.value, POR_PAGINA_MAPA),
+  hogares: paginar(vigentes.value.hogares, pagina.value, POR_PAGINA_MAPA),
+  oficiales: paginar(vigentes.value.oficiales, pagina.value, POR_PAGINA_MAPA),
+  riesgo: paginar(vigentes.value.riesgo, pagina.value, POR_PAGINA_MAPA),
+  fotos: paginar(vigentes.value.fotos, pagina.value, POR_PAGINA_FOTOS),
+}))
+
+watch([pendientes, seccion], () => {
+  if (seccion.value === 'revisar' && cola.value) {
+    pagina.value = ajustarPagina(pagina.value, pendientes.value, POR_PAGINA_REVISAR)
+  }
+})
+watch([() => vigentes.value[capa.value].length, seccion, capa], () => {
+  if (seccion.value === 'mapa' && cola.value) {
+    pagina.value = ajustarPagina(pagina.value, vigentes.value[capa.value].length, porPaginaMapa.value)
+  }
+})
+
+async function cargarRegistro(p: number) {
+  if (!yo.value || debeCambiarClave.value) return
+  cargandoRegistro.value = true
+  try {
+    const r = await api<{ items: Cola['registro']; total: number; pagina: number }>(
+      `/api/mod/registro?pagina=${p}&porPagina=${POR_PAGINA_REGISTRO}`,
+    )
+    registroItems.value = r.items
+    registroTotal.value = r.total
+    const ajustada = ajustarPagina(p, r.total, POR_PAGINA_REGISTRO)
+    if (ajustada !== p) pagina.value = ajustada
+  } catch (e) {
+    error.value = mensajeDe(e)
+  } finally {
+    cargandoRegistro.value = false
+  }
+}
+
+watch([seccion, pagina], ([s, p]) => {
+  if (s !== 'registro' || !cola.value) return
+  if (p === 1 && registroItems.value.length && registroItems.value === cola.value.registro) return
+  cargarRegistro(p)
+})
 
 const tostada = ref<{ texto: string; deshacer?: () => void } | null>(null)
 let tTostada: ReturnType<typeof setTimeout> | undefined
@@ -171,10 +253,16 @@ async function refrescar() {
       ayuda: datos.ayuda ?? [],
       oficiales: datos.oficiales ?? [],
       registro: datos.registro ?? [],
+      registroTotal: datos.registroTotal ?? (datos.registro ?? []).length,
       fotos: datos.fotos ?? [],
     }
+    registroItems.value = cola.value.registro
+    registroTotal.value = cola.value.registroTotal ?? cola.value.registro.length
     ocultos.clear()
     resueltos.clear()
+    if (seccion.value === 'registro' && pagina.value > 1) {
+      await cargarRegistro(pagina.value)
+    }
   } catch (e) {
     yo.value = null
     error.value = sesion.value ? mensajeDe(e) : null
@@ -460,7 +548,7 @@ onMounted(async () => {
 
 <template>
   <div class="panel" :class="{ 'panel-fuera': !iniciando && (!yo || debeCambiarClave) }">
-    <div v-if="iniciando || cargando" class="panel-progreso" aria-hidden="true"><span /></div>
+    <div v-if="iniciando || cargando || cargandoRegistro" class="panel-progreso" aria-hidden="true"><span /></div>
 
     <!-- Carga inicial con sesión guardada: esqueleto con la misma estructura del panel -->
     <template v-if="iniciando">
@@ -755,55 +843,58 @@ onMounted(async () => {
             Nada pendiente. Acá aparecen las fotos que mandan los vecinos, los vehículos que se ofrecen, los que reciben denuncias y los puntos de riesgo sin confirmar.
           </p>
           <TransitionGroup tag="div" name="lista" class="panel-tarjetas">
-            <article v-for="f in fotosPendientes" :key="`f${f.id}`" class="panel-tarjeta panel-foto">
-              <a v-if="f.url" :href="f.url" target="_blank" rel="noopener" class="panel-foto-img" aria-label="Abrir la foto en grande">
-                <img :src="f.url" alt="Foto mandada por un vecino, sin revisar" loading="lazy">
-              </a>
-              <p class="panel-tipo">Foto nueva · {{ haceTexto(f.creado, ahora) }}</p>
-              <h2>{{ deQueEs(f) }}</h2>
-              <p class="secundario">Rechazá si se ven caras, patentes, el frente de una casa o algo que no tenga que ver.</p>
-              <div class="panel-botones">
-                <button type="button" class="btn btn-suave" @click="accion('foto', f.id, 'ocultar')">Rechazar</button>
-                <button type="button" class="btn btn-tinta" @click="accion('foto', f.id, 'aprobar')">Publicar</button>
-              </div>
-            </article>
-            <article v-for="v in denuncias" :key="`d${v.id}`" class="panel-tarjeta alerta">
-              <p class="panel-tipo">Denuncia · oculto hasta que lo revises</p>
-              <h2>{{ NOMBRE_TIPO_VEHICULO[v.tipo] }}, {{ v.capacidad }}</h2>
-              <p>{{ v.zona }}</p>
-              <ul class="panel-motivos">
-                <li v-for="(m, i) in v.motivos" :key="i">{{ MOTIVO[m.motivo] }}<template v-if="m.detalle">: “{{ m.detalle }}”</template> · {{ haceTexto(m.creado, ahora) }}</li>
-              </ul>
-              <a :href="`tel:${v.telefono}`" class="panel-tel"><PhPhoneCall :size="18" aria-hidden="true" /> {{ v.telefono }}</a>
-              <div class="panel-botones tres">
-                <button type="button" class="btn btn-suave" @click="abrirEdicion({ objeto: 'vehiculo', id: v.id, tipo: v.tipo, capacidad: v.capacidad, zona: v.zona, horario: v.horario, contacto: v.contacto, telefono: v.telefono })">Editar</button>
-                <button type="button" class="btn btn-suave" @click="accion('vehiculo', v.id, 'restaurar')">Volver a publicar</button>
-                <button type="button" class="btn btn-tinta" @click="accion('vehiculo', v.id, 'ocultar')">Sacar</button>
-              </div>
-            </article>
-            <article v-for="v in sinVerificar" :key="`v${v.id}`" class="panel-tarjeta">
-              <p class="panel-tipo">Vehículo nuevo · {{ haceTexto(v.creado, ahora) }}</p>
-              <h2>{{ NOMBRE_TIPO_VEHICULO[v.tipo] }}, {{ v.capacidad }}</h2>
-              <p>{{ v.zona }} · {{ v.horario }}</p>
-              <a :href="`tel:${v.telefono}`" class="panel-tel"><PhPhoneCall :size="18" aria-hidden="true" /> {{ v.contacto === 'whatsapp' ? 'WhatsApp' : 'Llamada' }}: {{ v.telefono }}</a>
-              <div class="panel-botones tres">
-                <button type="button" class="btn btn-suave" @click="abrirEdicion({ objeto: 'vehiculo', id: v.id, tipo: v.tipo, capacidad: v.capacidad, zona: v.zona, horario: v.horario, contacto: v.contacto, telefono: v.telefono })">Editar</button>
-                <button type="button" class="btn btn-suave" @click="accion('vehiculo', v.id, 'ocultar')">Sacar</button>
-                <button type="button" class="btn btn-tinta" @click="accion('vehiculo', v.id, 'verificar')">Verificar</button>
-              </div>
-            </article>
-            <article v-for="p in riesgoPendiente" :key="`r${p.id}`" class="panel-tarjeta">
-              <p class="panel-tipo">Punto de riesgo sin confirmar</p>
-              <h2>{{ p.nombre }}</h2>
-              <p class="secundario">{{ p.fuente }}</p>
-              <NuxtLink :to="enMapa(p.lat, p.lng)!" target="_blank" class="panel-tel"><PhMapPin :size="18" aria-hidden="true" /> Ver dónde está</NuxtLink>
-              <div class="panel-botones tres">
-                <button type="button" class="btn btn-suave" @click="abrirEdicion({ objeto: 'riesgo', id: p.id, nombre: p.nombre, detalle: p.detalle, fuente: p.fuente })">Editar</button>
-                <button type="button" class="btn btn-suave" @click="accion('riesgo', p.id, 'ocultar')">Sacar</button>
-                <button type="button" class="btn btn-tinta" @click="accion('riesgo', p.id, 'confirmar')">Confirmar</button>
-              </div>
-            </article>
+            <template v-for="item in revisarPagina" :key="item.key">
+              <article v-if="item.tipo === 'foto'" class="panel-tarjeta panel-foto">
+                <a v-if="item.dato.url" :href="item.dato.url" target="_blank" rel="noopener" class="panel-foto-img" aria-label="Abrir la foto en grande">
+                  <img :src="item.dato.url" alt="Foto mandada por un vecino, sin revisar" loading="lazy">
+                </a>
+                <p class="panel-tipo">Foto nueva · {{ haceTexto(item.dato.creado, ahora) }}</p>
+                <h2>{{ deQueEs(item.dato) }}</h2>
+                <p class="secundario">Rechazá si se ven caras, patentes, el frente de una casa o algo que no tenga que ver.</p>
+                <div class="panel-botones">
+                  <button type="button" class="btn btn-suave" @click="accion('foto', item.dato.id, 'ocultar')">Rechazar</button>
+                  <button type="button" class="btn btn-tinta" @click="accion('foto', item.dato.id, 'aprobar')">Publicar</button>
+                </div>
+              </article>
+              <article v-else-if="item.tipo === 'denuncia'" class="panel-tarjeta alerta">
+                <p class="panel-tipo">Denuncia · oculto hasta que lo revises</p>
+                <h2>{{ NOMBRE_TIPO_VEHICULO[item.dato.tipo] }}, {{ item.dato.capacidad }}</h2>
+                <p>{{ item.dato.zona }}</p>
+                <ul class="panel-motivos">
+                  <li v-for="(m, i) in item.dato.motivos" :key="i">{{ MOTIVO[m.motivo] }}<template v-if="m.detalle">: “{{ m.detalle }}”</template> · {{ haceTexto(m.creado, ahora) }}</li>
+                </ul>
+                <a :href="`tel:${item.dato.telefono}`" class="panel-tel"><PhPhoneCall :size="18" aria-hidden="true" /> {{ item.dato.telefono }}</a>
+                <div class="panel-botones tres">
+                  <button type="button" class="btn btn-suave" @click="abrirEdicion({ objeto: 'vehiculo', id: item.dato.id, tipo: item.dato.tipo, capacidad: item.dato.capacidad, zona: item.dato.zona, horario: item.dato.horario, contacto: item.dato.contacto, telefono: item.dato.telefono })">Editar</button>
+                  <button type="button" class="btn btn-suave" @click="accion('vehiculo', item.dato.id, 'restaurar')">Volver a publicar</button>
+                  <button type="button" class="btn btn-tinta" @click="accion('vehiculo', item.dato.id, 'ocultar')">Sacar</button>
+                </div>
+              </article>
+              <article v-else-if="item.tipo === 'vehiculo'" class="panel-tarjeta">
+                <p class="panel-tipo">Vehículo nuevo · {{ haceTexto(item.dato.creado, ahora) }}</p>
+                <h2>{{ NOMBRE_TIPO_VEHICULO[item.dato.tipo] }}, {{ item.dato.capacidad }}</h2>
+                <p>{{ item.dato.zona }} · {{ item.dato.horario }}</p>
+                <a :href="`tel:${item.dato.telefono}`" class="panel-tel"><PhPhoneCall :size="18" aria-hidden="true" /> {{ item.dato.contacto === 'whatsapp' ? 'WhatsApp' : 'Llamada' }}: {{ item.dato.telefono }}</a>
+                <div class="panel-botones tres">
+                  <button type="button" class="btn btn-suave" @click="abrirEdicion({ objeto: 'vehiculo', id: item.dato.id, tipo: item.dato.tipo, capacidad: item.dato.capacidad, zona: item.dato.zona, horario: item.dato.horario, contacto: item.dato.contacto, telefono: item.dato.telefono })">Editar</button>
+                  <button type="button" class="btn btn-suave" @click="accion('vehiculo', item.dato.id, 'ocultar')">Sacar</button>
+                  <button type="button" class="btn btn-tinta" @click="accion('vehiculo', item.dato.id, 'verificar')">Verificar</button>
+                </div>
+              </article>
+              <article v-else class="panel-tarjeta">
+                <p class="panel-tipo">Punto de riesgo sin confirmar</p>
+                <h2>{{ item.dato.nombre }}</h2>
+                <p class="secundario">{{ item.dato.fuente }}</p>
+                <NuxtLink :to="enMapa(item.dato.lat, item.dato.lng)!" target="_blank" class="panel-tel"><PhMapPin :size="18" aria-hidden="true" /> Ver dónde está</NuxtLink>
+                <div class="panel-botones tres">
+                  <button type="button" class="btn btn-suave" @click="abrirEdicion({ objeto: 'riesgo', id: item.dato.id, nombre: item.dato.nombre, detalle: item.dato.detalle, fuente: item.dato.fuente })">Editar</button>
+                  <button type="button" class="btn btn-suave" @click="accion('riesgo', item.dato.id, 'ocultar')">Sacar</button>
+                  <button type="button" class="btn btn-tinta" @click="accion('riesgo', item.dato.id, 'confirmar')">Confirmar</button>
+                </div>
+              </article>
+            </template>
           </TransitionGroup>
+          <Paginacion v-model="pagina" :total="pendientes" :por-pagina="POR_PAGINA_REVISAR" />
         </section>
 
         <section v-else-if="seccion === 'publicar'" class="panel-seccion" aria-labelledby="t-publicar">
@@ -881,7 +972,7 @@ onMounted(async () => {
             ]"
           />
           <TransitionGroup v-if="capa === 'fotos'" tag="div" name="lista" class="panel-tarjetas">
-            <article v-for="f in vigentes.fotos" :key="`fa${f.id}`" class="panel-tarjeta panel-foto">
+            <article v-for="f in mapaPagina.fotos" :key="`fa${f.id}`" class="panel-tarjeta panel-foto">
               <a v-if="f.url" :href="f.url" target="_blank" rel="noopener" class="panel-foto-img" aria-label="Abrir la foto en grande">
                 <img :src="f.url" alt="Foto publicada" loading="lazy">
               </a>
@@ -894,7 +985,7 @@ onMounted(async () => {
           </TransitionGroup>
           <TransitionGroup v-else tag="ul" name="lista" class="panel-filas" role="list">
             <template v-if="capa === 'rutas'">
-              <li v-for="r in vigentes.rutas" :key="`r${r.id}`" class="panel-fila">
+              <li v-for="r in mapaPagina.rutas" :key="`r${r.id}`" class="panel-fila">
                 <span class="senal-vial" aria-hidden="true"><component :is="ICONO_RUTA[r.tipo]" :size="18" /></span>
                 <div class="panel-fila-texto">
                   <strong>{{ NOMBRE_TIPO_RUTA[r.tipo] }} · {{ nombreDistrito(r.distritoId) }}</strong>
@@ -909,7 +1000,7 @@ onMounted(async () => {
               </li>
             </template>
             <template v-else-if="capa === 'ayuda'">
-              <li v-for="a in vigentes.ayuda" :key="`a${a.id}`" class="panel-fila">
+              <li v-for="a in mapaPagina.ayuda" :key="`a${a.id}`" class="panel-fila">
                 <span class="marca-ayuda chica" aria-hidden="true" />
                 <div class="panel-fila-texto">
                   <strong>{{ a.nombre }}<template v-if="a.oficial"> · oficial</template></strong>
@@ -924,7 +1015,7 @@ onMounted(async () => {
               </li>
             </template>
             <template v-else-if="capa === 'vehiculos'">
-              <li v-for="v in vigentes.vehiculos" :key="`v${v.id}`" class="panel-fila">
+              <li v-for="v in mapaPagina.vehiculos" :key="`v${v.id}`" class="panel-fila">
                 <span class="marca-vehiculo chico" aria-hidden="true"><component :is="ICONO_VEHICULO[v.tipo]" :size="18" /></span>
                 <div class="panel-fila-texto">
                   <strong>{{ NOMBRE_TIPO_VEHICULO[v.tipo] }}, {{ v.capacidad }}</strong>
@@ -939,7 +1030,7 @@ onMounted(async () => {
               </li>
             </template>
             <template v-else-if="capa === 'hogares'">
-              <li v-for="h in vigentes.hogares" :key="`h${h.id}`" class="panel-fila">
+              <li v-for="h in mapaPagina.hogares" :key="`h${h.id}`" class="panel-fila">
                 <span class="marca-hogar" :class="{ alerta: !h.luz || h.aguaCasa === 'adentro' || h.agua === 'no' }" aria-hidden="true" />
                 <div class="panel-fila-texto">
                   <strong>{{ nombreDistrito(h.distritoId) }} · {{ haceTexto(h.creado, ahora) }}</strong>
@@ -954,7 +1045,7 @@ onMounted(async () => {
               </li>
             </template>
             <template v-else-if="capa === 'oficiales'">
-              <li v-for="o in vigentes.oficiales" :key="`o${o.id}`" class="panel-fila">
+              <li v-for="o in mapaPagina.oficiales" :key="`o${o.id}`" class="panel-fila">
                 <span class="marca-oficial chica" aria-hidden="true"><component :is="ICONO_OFICIAL[o.tipo]" :size="18" /></span>
                 <div class="panel-fila-texto">
                   <strong>{{ o.titulo }}</strong>
@@ -969,7 +1060,7 @@ onMounted(async () => {
               </li>
             </template>
             <template v-else>
-              <li v-for="p in vigentes.riesgo" :key="`p${p.id}`" class="panel-fila">
+              <li v-for="p in mapaPagina.riesgo" :key="`p${p.id}`" class="panel-fila">
                 <span class="riesgo-fijo chico" aria-hidden="true" />
                 <div class="panel-fila-texto">
                   <strong>{{ p.nombre }}</strong>
@@ -983,20 +1074,25 @@ onMounted(async () => {
               </li>
             </template>
           </TransitionGroup>
+          <Paginacion v-model="pagina" :total="vigentes[capa].length" :por-pagina="porPaginaMapa" />
           <p v-if="cola && !vigentes[capa].length" class="panel-vacio">No hay nada de esto en el mapa ahora.</p>
         </section>
 
         <section v-else class="panel-seccion" aria-labelledby="t-registro">
           <div class="panel-titulo">
             <h1 id="t-registro">Registro</h1>
+            <button type="button" class="btn btn-suave panel-actualizar" :disabled="cargandoRegistro" @click="cargarRegistro(pagina)">
+              <PhArrowClockwise :size="18" :class="{ girando: cargandoRegistro }" aria-hidden="true" /> {{ cargandoRegistro ? 'Actualizando…' : 'Actualizar' }}
+            </button>
           </div>
-          <ol class="panel-registro">
-            <li v-for="(r, i) in cola?.registro ?? []" :key="i">
+          <ol v-if="registroItems.length" class="panel-registro" :class="{ 'panel-registro-carga': cargandoRegistro }">
+            <li v-for="(r, i) in registroItems" :key="`${pagina}-${i}`">
               <span class="secundario">{{ hora(r.creado) }}</span>
               <span>{{ VERBO[r.accion] ?? r.accion }} {{ COSA[r.objeto] ?? r.objeto }} n.º {{ r.objetoId }}<template v-if="r.detalle">: {{ r.detalle }}</template></span>
             </li>
           </ol>
-          <p v-if="cola && !cola.registro.length" class="panel-vacio">Todavía no hay acciones registradas.</p>
+          <Paginacion v-model="pagina" :total="registroTotal" :por-pagina="POR_PAGINA_REGISTRO" :cargando="cargandoRegistro" />
+          <p v-if="cola && !registroTotal" class="panel-vacio">Todavía no hay acciones registradas.</p>
         </section>
       </main>
 
@@ -1543,6 +1639,10 @@ onMounted(async () => {
   padding: 8px 0;
   border-radius: var(--radio);
   background: var(--superficie);
+  transition: opacity var(--t-corta) var(--ease);
+}
+.panel-registro-carga {
+  opacity: 0.55;
 }
 .panel-registro li {
   display: grid;

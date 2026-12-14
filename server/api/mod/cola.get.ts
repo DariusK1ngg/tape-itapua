@@ -5,7 +5,7 @@ export default defineEventHandler(async (event) => {
   if (m.debeCambiarClave) return { yo, cola: null }
 
   const { sql } = usarDb()
-  const [fila] = await sql<{ c: Record<string, Record<string, unknown>[]> }[]>`
+  const [fila] = await sql<{ c: Record<string, unknown> }[]>`
     select json_build_object(
       'revision', coalesce((select json_agg(x) from (
         select v.id, v.tipo, v.capacidad, v.zona, v.horario, v.contacto, v.telefono, v.denuncias, v.creado, v.renovado,
@@ -21,30 +21,31 @@ export default defineEventHandler(async (event) => {
       'vehiculos', coalesce((select json_agg(x) from (
         select id, tipo, capacidad, zona, horario, contacto, telefono, lat, lng, verificado, creado, renovado
         from vehiculos where vence > now() and not oculto and not en_revision
-        order by verificado desc, renovado desc limit 100) x), '[]'),
+        order by verificado desc, renovado desc limit 200) x), '[]'),
       'hogares', coalesce((select json_agg(x) from (
         select id, creado, lat, lng, distrito_id as "distritoId", barrio_id as "barrioId",
           luz, luz_desde as "luzDesde", agua, agua_casa as "aguaCasa", senal, operadora, comentario
         from reportes_hogar where creado > now() - interval '24 hours' and not oculto
-        order by creado desc limit 100) x), '[]'),
+        order by creado desc limit 200) x), '[]'),
       'riesgo', coalesce((select json_agg(x) from (
         select id, nombre, detalle, lat, lng, fuente, a_verificar as "aVerificar"
         from puntos_riesgo where activo order by a_verificar desc, id) x), '[]'),
       'rutas', coalesce((select json_agg(x) from (
         select id, tipo, comentario, lat, lng, distrito_id as "distritoId", actualizado, confirmaciones, libres
         from reportes_ruta where vence > now() and not cerrado and not oculto
-        order by actualizado desc limit 100) x), '[]'),
+        order by actualizado desc limit 200) x), '[]'),
       'ayuda', coalesce((select json_agg(x) from (
         select id, nombre, tipos::text[] as tipos, detalle, horario, oficial, lat, lng, distrito_id as "distritoId", vence
         from puntos_ayuda where vence > now() and not cerrado and not oculto
-        order by oficial desc, vence limit 100) x), '[]'),
+        order by oficial desc, vence limit 200) x), '[]'),
       'oficiales', coalesce((select json_agg(x) from (
         select id, tipo, titulo, detalle, fuente, fuente_url as "fuenteUrl", lat, lng, distrito_id as "distritoId", vigente_hasta as "vigenteHasta"
         from avisos_oficiales where activo and vigente_hasta > now()
         order by creado desc) x), '[]'),
       'registro', coalesce((select json_agg(x) from (
         select creado, accion, objeto, objeto_id as "objetoId", detalle
-        from registro_moderacion order by creado desc limit 60) x), '[]'),
+        from registro_moderacion order by creado desc limit 20) x), '[]'),
+      'registroTotal', (select count(*)::int from registro_moderacion),
       'fotos', coalesce((select json_agg(x) from (
         select f.id, f.objeto, f.objeto_id as "objetoId", f.archivo, f.estado, f.creado,
           coalesce(r.distrito_id, h.distrito_id, a.distrito_id) as "distritoId",
@@ -59,23 +60,25 @@ export default defineEventHandler(async (event) => {
     ) as c`
 
   const c = fila!.c
-  const normalizarId = <T extends Record<string, unknown>>(lista: T[] | undefined) =>
-    (lista ?? []).map((x) => ({ ...x, id: Number(x.id) }))
+  const listaDe = (k: string) => (c[k] as Record<string, unknown>[] | undefined) ?? []
+  const normalizarId = (k: string) => listaDe(k).map((x) => ({ ...x, id: Number(x.id) }))
 
-  const listaFotos = (c.fotos ?? []) as { id: number; objeto: string; objetoId: number; archivo: string; estado: string; creado: string; distritoId: string | null; detalle: string | null }[]
+  const listaFotos = listaDe('fotos') as { id: number; objeto: string; objetoId: number; archivo: string; estado: string; creado: string; distritoId: string | null; detalle: string | null }[]
   const firmas = listaFotos.length ? await firmarFotos(event, listaFotos.map((f) => f.archivo), 1800) : new Map<string, string>()
   const fotos = listaFotos.map(({ archivo, ...f }) => ({ ...f, id: Number(f.id), objetoId: Number(f.objetoId), url: firmas.get(archivo) ?? null }))
 
+  const registro = listaDe('registro')
   const cola = {
-    revision: normalizarId(c.revision),
-    sinVerificar: normalizarId(c.sinVerificar),
-    vehiculos: normalizarId(c.vehiculos),
-    hogares: normalizarId(c.hogares),
-    riesgo: normalizarId(c.riesgo),
-    rutas: normalizarId(c.rutas),
-    ayuda: normalizarId(c.ayuda),
-    oficiales: normalizarId(c.oficiales),
-    registro: c.registro ?? [],
+    revision: normalizarId('revision'),
+    sinVerificar: normalizarId('sinVerificar'),
+    vehiculos: normalizarId('vehiculos'),
+    hogares: normalizarId('hogares'),
+    riesgo: normalizarId('riesgo'),
+    rutas: normalizarId('rutas'),
+    ayuda: normalizarId('ayuda'),
+    oficiales: normalizarId('oficiales'),
+    registro,
+    registroTotal: Number(c.registroTotal ?? registro.length),
     fotos,
   }
   return { yo, cola, ...cola }
