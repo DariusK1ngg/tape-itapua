@@ -11,10 +11,11 @@ const emit = defineEmits<{ ruta: [id: number] }>()
 const ahora = useAhora()
 const alcance = ref<'distrito' | 'todo'>('distrito')
 
+const verTodo = computed(() => !props.distritoId || alcance.value === 'todo')
 const nombre = computed(() => distritoPorId(props.distritoId)?.nombre ?? 'esta zona')
 const lista = computed(() =>
   [...props.rutas]
-    .filter((r) => alcance.value === 'todo' || r.d === props.distritoId)
+    .filter((r) => verTodo.value || r.d === props.distritoId)
     .sort((a, b) => +new Date(b.actualizado) - +new Date(a.actualizado)),
 )
 const { estado } = useEstado()
@@ -32,6 +33,7 @@ const alcanceTexto = computed({ get: () => alcance.value as string, set: (v) => 
 <template>
   <Hoja v-model:abierto="abierto" titulo="Tramos con problemas">
     <Pestanas
+      v-if="distritoId"
       v-model="alcanceTexto"
       etiqueta="Dónde mirar"
       :opciones="[
@@ -54,7 +56,7 @@ const alcanceTexto = computed({ get: () => alcance.value as string, set: (v) => 
       </li>
     </TransitionGroup>
     <p v-if="!lista.length" class="sin-reportes tramos-vacio">
-      Sin reportes recientes de rutas o caminos en {{ alcance === 'todo' ? 'Itapúa' : nombre }}.
+      Sin reportes recientes de rutas o caminos en {{ verTodo ? 'Itapúa' : nombre }}.
       <strong>No quiere decir que estén libres.</strong>
     </p>
     <template #pie>

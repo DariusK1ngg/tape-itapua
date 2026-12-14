@@ -132,4 +132,4 @@ export const NOMBRE_TIPO_OFICIAL: Record<TipoOficial, string> = {
   alerta: 'Alerta',
 }
 
-export type Capa = 'todo' | 'rutas' | 'barrios' | 'ayuda' | 'oficial'
+export type Capa = 'todo' | 'rutas' | 'ayuda' | 'oficial'

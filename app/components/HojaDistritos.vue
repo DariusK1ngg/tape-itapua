@@ -5,7 +5,7 @@ import { DISTRITOS } from '~/utils/distritos'
 
 const abierto = defineModel<boolean>('abierto', { required: true })
 const props = defineProps<{ actual?: string | null; conteo: Record<string, number> }>()
-const emit = defineEmits<{ elegir: [d: Distrito] }>()
+const emit = defineEmits<{ elegir: [d: Distrito | null] }>()
 const filtro = ref('')
 
 const sinTilde = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
@@ -14,7 +14,9 @@ const lista = computed(() => {
   return DISTRITOS.filter((d) => !f || sinTilde(d.nombre).includes(f))
 })
 
-function elegir(d: Distrito) {
+const total = computed(() => Object.values(props.conteo).reduce((a, b) => a + b, 0))
+
+function elegir(d: Distrito | null) {
   emit('elegir', d)
   abierto.value = false
   filtro.value = ''
@@ -29,6 +31,12 @@ function elegir(d: Distrito) {
       <input v-model="filtro" class="campo buscar-campo" type="search" placeholder="Hohenau, Cambyretá, Coronel Bogado…" autocomplete="off">
     </label>
     <ul class="distritos" role="list">
+      <li v-if="!filtro.trim()">
+        <button type="button" class="distrito" :aria-current="!props.actual ? 'true' : undefined" @click="elegir(null)">
+          <span>Todos los distritos</span>
+          <span v-if="total" class="distrito-conteo">{{ total === 1 ? '1 tramo con problemas' : `${total} tramos con problemas` }}</span>
+        </button>
+      </li>
       <li v-for="d in lista" :key="d.id">
         <button type="button" class="distrito" :aria-current="d.id === props.actual ? 'true' : undefined" @click="elegir(d)">
           <span>{{ d.nombre }}</span>
@@ -83,7 +91,6 @@ function elegir(d: Distrito) {
 .distrito[aria-current='true'] {
   background: var(--fondo-2);
   font-weight: 600;
-  box-shadow: inset 3px 0 0 var(--rojo);
 }
 .distrito-conteo {
   font-size: 14px;

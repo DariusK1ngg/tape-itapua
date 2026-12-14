@@ -87,6 +87,14 @@ select {
   color: inherit;
 }
 
+/* Sin espera por doble toque: cada toque responde al momento */
+button,
+a,
+select,
+label {
+  touch-action: manipulation;
+}
+
 button {
   cursor: pointer;
   border: 0;
@@ -385,4 +393,148 @@ button {
 }
 .senal-grande::before {
   inset: 8px;
+}
+
+/* Respuesta al dedo: el fondo cambia apenas se apoya, sin esperar a que suelte */
+.selector:active,
+.redondo:active,
+.tramos-resumen:active,
+.acerca-boton:active,
+.cerrar:active,
+.distrito:active,
+.tramo:active,
+.llamar:active,
+.enlace-fila:active {
+  background: var(--fondo-3);
+  transition-duration: 0s;
+}
+.btn-tinta:active {
+  background: var(--verde-oscuro);
+}
+
+/* Marca: la usan el mapa, las páginas públicas y el panel */
+.marca,
+.publica-marca {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 0;
+  font-size: inherit;
+  font-weight: inherit;
+}
+.marca-tape {
+  font-size: 30px;
+  color: var(--verde);
+  transform: translateY(2px);
+}
+.marca-lugar {
+  font-weight: 600;
+  font-size: 16px;
+}
+
+/* Marcadores: los usan el mapa y las listas del panel */
+/* Punto de riesgo conocido: rombo blanco con borde rojo. Sin aviso ahora, pero hay que mirarlo */
+.riesgo-fijo {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  color: var(--rojo);
+  position: relative;
+}
+.riesgo-fijo::before {
+  content: '';
+  position: absolute;
+  inset: 7px;
+  background: #fff;
+  border: 3px solid var(--rojo);
+  border-radius: 4px;
+  transform: rotate(45deg);
+  box-shadow: 0 0 0 2px #fff, 0 3px 10px rgb(0 0 0 / 0.4);
+}
+.riesgo-fijo svg {
+  position: relative;
+  width: 19px;
+  height: 19px;
+}
+
+/* Punto de ayuda: círculo verde */
+.marca-ayuda {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--verde);
+  color: #fff;
+  box-shadow: 0 0 0 2.5px #fff, 0 3px 8px rgb(0 0 0 / 0.35);
+}
+
+/* Vehículo voluntario: cuadrado blanco con el vehículo en tinta */
+.marca-vehiculo {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  background: #fff;
+  color: var(--tinta);
+  box-shadow: 0 3px 8px rgb(0 0 0 / 0.35);
+}
+
+/* Aviso oficial: escudo cuadrado oscuro, como el cartel de número de ruta */
+.marca-oficial {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 4px 4px 14px 14px;
+  background: var(--tinta);
+  color: #fff;
+  box-shadow: 0 0 0 2.5px #fff, 0 3px 8px rgb(0 0 0 / 0.4);
+}
+
+
+/* Tostada que sube desde abajo */
+.sube-enter-active,
+.sube-leave-active {
+  transition: transform var(--t-media) var(--ease), opacity var(--t-media) var(--ease);
+}
+.sube-enter-from,
+.sube-leave-to {
+  opacity: 0;
+  transform: translate(-50%, 12px);
+}
+
+
+/* Títulos de las páginas públicas (distritos, barrios, datos) */
+.res-migas {
+  margin: 0;
+  font-weight: 600;
+}
+.res-migas a {
+  color: var(--verde);
+  text-decoration: none;
+}
+.res-migas a:hover {
+  text-decoration: underline;
+}
+.res-titulo {
+  margin: 0;
+  font-size: clamp(48px, 9vw, 96px);
+  line-height: 0.92;
+  color: var(--tinta);
+  overflow-wrap: anywhere;
+}
+.res-hora {
+  margin: 0;
+  max-width: 52ch;
+  font-size: 18px;
+}
+.zona-punto.chico {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin: 0 4px 0 0;
+  vertical-align: -1px;
 }

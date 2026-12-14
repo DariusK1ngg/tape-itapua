@@ -1,13 +1,14 @@
 <script setup lang="ts">
+/// <reference types="leaflet.markercluster" />
 import type * as Leaflet from 'leaflet'
 import type { AyudaPublica, Capa, Estado, HogarPublico, OficialPublico, RiesgoPublico, RutaPublica, VehiculoPublico } from '#shared/tipos'
 import { NOMBRE_TIPO_AYUDA, NOMBRE_TIPO_OFICIAL, NOMBRE_TIPO_RUTA, NOMBRE_TIPO_VEHICULO } from '#shared/tipos'
 import { calcularSemaforo, pesoRuta, SEMAFORO } from '#shared/reglas'
-import { DISTRITOS, ENCARNACION, distritoEn, type Distrito } from '~/utils/distritos'
+import { LIMITES_ITAPUA } from '#shared/constantes'
+import { DISTRITOS, distritoEn, type Distrito } from '~/utils/distritos'
 import { svgAyuda, svgOficial, svgRiesgo, svgRuta, svgVehiculo } from '~/utils/iconos'
 import { COLOR_SEMAFORO, semaforoPorZona, type Zonas } from '~/utils/semaforo'
 import { dentro, type Geom } from '#shared/geo'
-
 
 const props = defineProps<{
   estado: Estado | null
@@ -30,7 +31,9 @@ let mapa: Leaflet.Map
 let L: typeof Leaflet
 // La descarga de Leaflet empieza ya, en paralelo con el resto de la página
 const cargaLeaflet = import.meta.client ? import('leaflet') : null
-const capas = {} as Record<'hogares' | 'rutas' | 'riesgo' | 'ayuda' | 'vehiculos' | 'oficiales' | 'nombres', Leaflet.LayerGroup>
+let hogares: Leaflet.LayerGroup
+let nombres: Leaflet.LayerGroup
+let racimo: Leaflet.MarkerClusterGroup
 let capaDistritos: Leaflet.GeoJSON | undefined
 const capasBarrios = new Map<string, Leaflet.GeoJSON>()
 let yo: Leaflet.CircleMarker | undefined
@@ -38,6 +41,7 @@ const barriosPedidos = new Set<string>()
 let primeraCarga = true
 let distritosGeo: { properties: { id: string }; geometry: Geom }[] = []
 let zonas: Zonas = { barrios: new Map(), distritos: new Map() }
+const reducir = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
 // Distrito real bajo el centro del mapa (polígono del INE); si los límites no cargaron, por caja
 function distritoBajo(lat: number, lng: number): string | null {
@@ -45,7 +49,7 @@ function distritoBajo(lat: number, lng: number): string | null {
   return f?.properties.id ?? distritoEn(lat, lng)?.id ?? null
 }
 
-const verSemaforo = () => props.capa === 'todo' || props.capa === 'barrios'
+const verSemaforo = () => props.capa === 'todo'
 
 function colorHogar(h: HogarPublico) {
   const { indice } = calcularSemaforo([h])
@@ -81,16 +85,32 @@ function divIcono(clase: string, svg: string, tam: number, nuevo = false, extra 
   })
 }
 
-// Mantiene un grupo de marcadores en sincronía con una lista, sin rehacer los que no cambiaron
+// Todos los marcadores van a un solo grupo que los junta cuando se tocan.
+// Cada tipo guarda los suyos para poder mostrarlos u ocultarlos según la capa.
+type TipoMarca = 'ruta' | 'riesgo' | 'ayuda' | 'vehiculo' | 'oficial'
+type Memoria = Map<number, { m: Leaflet.Marker; firma: string }>
+const memorias: Record<TipoMarca, Memoria> = { ruta: new Map(), riesgo: new Map(), ayuda: new Map(), vehiculo: new Map(), oficial: new Map() }
+const tipoDe = new WeakMap<Leaflet.Marker, TipoMarca>()
+
+function visible(t: TipoMarca) {
+  const c = props.capa
+  if (t === 'vehiculo') return c === 'ayuda'
+  if (t === 'ayuda') return c === 'todo' || c === 'ayuda'
+  if (t === 'oficial') return c !== 'ayuda'
+  return c === 'todo' || c === 'rutas'
+}
+
+// Mantiene los marcadores de un tipo en sincronía con una lista, sin rehacer los que no cambiaron
 function sincronizar<T extends { id: number }>(
-  capa: Leaflet.LayerGroup,
-  memoria: Map<number, { m: Leaflet.Marker; firma: string }>,
+  t: TipoMarca,
   items: T[],
   firma: (x: T) => string,
   crear: (x: T, nuevo: boolean) => Leaflet.Marker | null,
   icono: (x: T) => Leaflet.DivIcon,
 ) {
+  const memoria = memorias[t]
   const vistos = new Set<number>()
+  const nuevos: Leaflet.Marker[] = []
   for (const x of items) {
     vistos.add(x.id)
     const f = firma(x)
@@ -99,51 +119,67 @@ function sincronizar<T extends { id: number }>(
       if (previo.firma !== f) {
         previo.m.setIcon(icono(x))
         previo.firma = f
+        if (racimo.hasLayer(previo.m)) racimo.refreshClusters(previo.m)
       }
       continue
     }
     const m = crear(x, !primeraCarga)
     if (!m) continue
-    m.addTo(capa)
+    tipoDe.set(m, t)
     memoria.set(x.id, { m, firma: f })
+    if (visible(t)) nuevos.push(m)
   }
   for (const [id, { m }] of memoria) {
     if (!vistos.has(id)) {
-      capa.removeLayer(m)
+      if (racimo.hasLayer(m)) racimo.removeLayer(m)
       memoria.delete(id)
     }
   }
+  if (nuevos.length) racimo.addLayers(nuevos)
 }
 
-const mRutas = new Map<number, { m: Leaflet.Marker; firma: string }>()
-const mAyuda = new Map<number, { m: Leaflet.Marker; firma: string }>()
-const mVehiculos = new Map<number, { m: Leaflet.Marker; firma: string }>()
-const mOficiales = new Map<number, { m: Leaflet.Marker; firma: string }>()
-const puntosHogar = new Map<number, Leaflet.CircleMarker>()
+// El grupo toma la forma del aviso más importante que tiene adentro
+const PRIORIDAD: TipoMarca[] = ['ruta', 'oficial', 'riesgo', 'ayuda', 'vehiculo']
+const NOMBRE_GRUPO: Record<TipoMarca, string> = {
+  ruta: 'con avisos de rutas', oficial: 'con avisos oficiales', riesgo: 'puntos de riesgo', ayuda: 'puntos de ayuda', vehiculo: 'vehículos',
+}
+function iconoGrupo(c: Leaflet.MarkerCluster) {
+  const hijos = c.getAllChildMarkers()
+  const tipos = new Set(hijos.map((m) => tipoDe.get(m)))
+  const t = PRIORIDAD.find((p) => tipos.has(p)) ?? 'ruta'
+  const n = hijos.length
+  const tam = n < 10 ? 46 : n < 100 ? 54 : 62
+  return L.divIcon({
+    className: '',
+    html: `<span class="grupo-marca grupo-${t}" role="img" aria-label="${n} marcas juntas, ${NOMBRE_GRUPO[t]}. Tocá para acercar"><span class="cartel">${n}</span></span>`,
+    iconSize: [tam, tam],
+    iconAnchor: [tam / 2, tam / 2],
+  })
+}
 
 const iconoRuta = (r: RutaPublica, nuevo = false) =>
-  divIcono('senal-vial', svgRuta(r.tipo), 38, nuevo, `style="opacity:${pesoRuta(r)}"`)
+  divIcono('senal-vial en-mapa', svgRuta(r.tipo), 46, nuevo, `style="opacity:${Math.max(0.7, pesoRuta(r))}"`)
 
 function pintarRutas(rutas: RutaPublica[]) {
-  sincronizar(capas.rutas, mRutas, rutas, (r) => `${r.tipo}:${r.confirmaciones}:${r.libres}`, (r, nuevo) =>
+  sincronizar('ruta', rutas, (r) => `${r.tipo}:${r.confirmaciones}:${r.libres}`, (r, nuevo) =>
     L.marker([r.lat, r.lng], { icon: iconoRuta(r, nuevo), title: NOMBRE_TIPO_RUTA[r.tipo], alt: NOMBRE_TIPO_RUTA[r.tipo], keyboard: true, zIndexOffset: 500 })
       .on('click', () => emit('ruta', r.id)), (r) => iconoRuta(r))
 }
 
-const iconoAyuda = (a: AyudaPublica, nuevo = false) => divIcono('marca-ayuda', svgAyuda(a.tipos[0] ?? 'agua'), 32, nuevo)
+const iconoAyuda = (a: AyudaPublica, nuevo = false) => divIcono('marca-ayuda', svgAyuda(a.tipos[0] ?? 'agua'), 34, nuevo)
 
 function pintarAyuda(lista: AyudaPublica[]) {
-  sincronizar(capas.ayuda, mAyuda, lista, (a) => a.tipos.join(','), (a, nuevo) => {
+  sincronizar('ayuda', lista, (a) => a.tipos.join(','), (a, nuevo) => {
     const t = `Ayuda: ${a.nombre} (${a.tipos.map((x) => NOMBRE_TIPO_AYUDA[x]).join(', ')})`
     return L.marker([a.lat, a.lng], { icon: iconoAyuda(a, nuevo), title: t, alt: t, keyboard: true, zIndexOffset: 300 })
       .on('click', () => emit('ayuda', a.id))
   }, (a) => iconoAyuda(a))
 }
 
-const iconoVehiculo = (v: VehiculoPublico, nuevo = false) => divIcono('marca-vehiculo', svgVehiculo(v.tipo), 34, nuevo)
+const iconoVehiculo = (v: VehiculoPublico, nuevo = false) => divIcono('marca-vehiculo', svgVehiculo(v.tipo), 36, nuevo)
 
 function pintarVehiculos(lista: VehiculoPublico[]) {
-  sincronizar(capas.vehiculos, mVehiculos, lista, (v) => v.tipo, (v, nuevo) => {
+  sincronizar('vehiculo', lista, (v) => v.tipo, (v, nuevo) => {
     if (v.lat === null || v.lng === null) return null
     const t = `${NOMBRE_TIPO_VEHICULO[v.tipo]} voluntario`
     return L.marker([v.lat, v.lng], { icon: iconoVehiculo(v, nuevo), title: t, alt: t, keyboard: true, zIndexOffset: 200 })
@@ -151,10 +187,10 @@ function pintarVehiculos(lista: VehiculoPublico[]) {
   }, (v) => iconoVehiculo(v))
 }
 
-const iconoOficial = (o: OficialPublico, nuevo = false) => divIcono('marca-oficial', svgOficial(o.tipo), 36, nuevo)
+const iconoOficial = (o: OficialPublico, nuevo = false) => divIcono('marca-oficial', svgOficial(o.tipo), 38, nuevo)
 
 function pintarOficiales(lista: OficialPublico[]) {
-  sincronizar(capas.oficiales, mOficiales, lista, (o) => o.tipo, (o, nuevo) => {
+  sincronizar('oficial', lista, (o) => o.tipo, (o, nuevo) => {
     if (o.lat === null || o.lng === null) return null
     const t = `Aviso oficial (${o.fuente}): ${NOMBRE_TIPO_OFICIAL[o.tipo]}`
     return L.marker([o.lat, o.lng], { icon: iconoOficial(o, nuevo), title: t, alt: t, keyboard: true, zIndexOffset: 700 })
@@ -162,44 +198,40 @@ function pintarOficiales(lista: OficialPublico[]) {
   }, (o) => iconoOficial(o))
 }
 
-function pintarHogares(hogares: HogarPublico[]) {
+function pintarRiesgo(puntos: RiesgoPublico[]) {
+  sincronizar('riesgo', puntos, () => '', (p) =>
+    L.marker([p.lat, p.lng], { icon: divIcono('riesgo-fijo', svgRiesgo(), 42), title: `Punto de riesgo: ${p.nombre}`, alt: p.nombre, keyboard: true, zIndexOffset: 100 })
+      .on('click', () => emit('riesgo', p.id)), () => divIcono('riesgo-fijo', svgRiesgo(), 42))
+}
+
+const puntosHogar = new Map<number, Leaflet.CircleMarker>()
+function pintarHogares(lista: HogarPublico[]) {
   const vistos = new Set<number>()
-  for (const h of hogares) {
+  for (const h of lista) {
     vistos.add(h.id)
     if (puntosHogar.has(h.id)) continue
     const p = L.circleMarker([h.lat, h.lng], {
-      radius: 5, weight: 1.5, color: '#ffffff', fillColor: colorHogar(h), fillOpacity: 0.95, interactive: false,
+      radius: 6, weight: 2, color: '#ffffff', fillColor: colorHogar(h), fillOpacity: 0.95, interactive: false,
     })
-    p.addTo(capas.hogares)
+    p.addTo(hogares)
     puntosHogar.set(h.id, p)
   }
   for (const [id, p] of puntosHogar) {
     if (!vistos.has(id)) {
-      capas.hogares.removeLayer(p)
+      hogares.removeLayer(p)
       puntosHogar.delete(id)
     }
   }
 }
 
-function pintarRiesgo(puntos: RiesgoPublico[]) {
-  capas.riesgo.clearLayers()
-  for (const p of puntos) {
-    L.marker([p.lat, p.lng], { icon: divIcono('riesgo-fijo', svgRiesgo(), 30), title: `Punto de riesgo: ${p.nombre}`, alt: p.nombre, keyboard: true, zIndexOffset: 100 })
-      .on('click', () => emit('riesgo', p.id))
-      .addTo(capas.riesgo)
-  }
-}
-
 function aplicarCapa() {
   if (!mapa) return
-  const c = props.capa
-  const ver = (capa: Leaflet.LayerGroup, si: boolean) => (si ? mapa.addLayer(capa) : mapa.removeLayer(capa))
-  ver(capas.hogares, c === 'todo' || c === 'barrios')
-  ver(capas.rutas, c === 'todo' || c === 'rutas')
-  ver(capas.riesgo, c === 'todo' || c === 'rutas')
-  ver(capas.ayuda, c === 'todo' || c === 'ayuda')
-  ver(capas.vehiculos, c === 'ayuda')
-  ver(capas.oficiales, c === 'todo' || c === 'oficial' || c === 'rutas')
+  if (props.capa === 'todo') mapa.addLayer(hogares)
+  else mapa.removeLayer(hogares)
+  racimo.clearLayers()
+  const lista: Leaflet.Marker[] = []
+  for (const t of PRIORIDAD) if (visible(t)) for (const { m } of memorias[t].values()) lista.push(m)
+  racimo.addLayers(lista)
   pintarZonas()
 }
 
@@ -254,7 +286,7 @@ function mostrarBarrios() {
 }
 
 function nombresDistrito() {
-  capas.nombres.clearLayers()
+  nombres.clearLayers()
   const z = mapa.getZoom()
   if (z < 9 || z > 12) return
   for (const d of DISTRITOS) {
@@ -262,7 +294,7 @@ function nombresDistrito() {
       interactive: false,
       keyboard: false,
       icon: L.divIcon({ className: '', html: `<span class="nombre-distrito">${d.nombre}</span>`, iconSize: [0, 0] }),
-    }).addTo(capas.nombres)
+    }).addTo(nombres)
   }
 }
 
@@ -271,8 +303,43 @@ function emitirCentro() {
   emit('mueve', { lat: c.lat, lng: c.lng, zoom: mapa.getZoom(), distritoId: distritoBajo(c.lat, c.lng) })
 }
 
+// Encuadre: al abrir, el mapa muestra todos los avisos que hay. Si no hay ninguno, todo el departamento.
+// Deja de acomodarse solo en cuanto la persona toca el mapa o pide ir a un lugar.
+let fijado = false
+let puntosEncuadrados = -1
+const inicio = Date.now()
+const itapua = () => L.latLngBounds([LIMITES_ITAPUA.latMin, LIMITES_ITAPUA.lngMin], [LIMITES_ITAPUA.latMax, LIMITES_ITAPUA.lngMax])
+
+function margen(): Leaflet.FitBoundsOptions {
+  // Deja libre lo que tapan la barra de arriba y los botones de abajo
+  return innerWidth >= 900
+    ? { paddingTopLeft: [460, 40], paddingBottomRight: [40, 40] }
+    : { paddingTopLeft: [24, 220], paddingBottomRight: [24, 220] }
+}
+
+function puntosDe(e: Estado): [number, number][] {
+  const p: [number, number][] = []
+  for (const x of [...(e.rutas ?? []), ...(e.hogares ?? []), ...(e.ayuda ?? [])]) p.push([x.lat, x.lng])
+  for (const x of [...(e.oficiales ?? []), ...(e.vehiculos ?? [])]) if (x.lat !== null && x.lng !== null) p.push([x.lat, x.lng])
+  return p
+}
+
+function encuadrar(e: Estado | null, animar: boolean) {
+  const p = e ? puntosDe(e) : []
+  if (p.length === puntosEncuadrados) return
+  puntosEncuadrados = p.length
+  const caja = p.length ? L.latLngBounds(p) : itapua()
+  mapa.fitBounds(caja, { ...margen(), maxZoom: 14, animate: animar && !reducir(), duration: 0.6 })
+}
+
+function verItapua() {
+  fijado = true
+  mapa?.flyToBounds(itapua(), { ...margen(), duration: reducir() ? 0 : 0.6 })
+}
+
 function irA(lat: number, lng: number, zoom = 14) {
-  mapa?.flyTo([lat, lng], zoom, { duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 0.6 })
+  fijado = true
+  mapa?.flyTo([lat, lng], zoom, { duration: reducir() ? 0 : 0.6 })
 }
 
 // Vuela a la ciudad cabecera, que siempre está dentro del distrito
@@ -293,11 +360,15 @@ function marcarYo(lat: number, lng: number, precision: number) {
   if (precision > 0) irA(lat, lng, precision < 200 ? 16 : 14)
 }
 
-defineExpose({ irA, irADistrito, centro, marcarYo })
+defineExpose({ irA, irADistrito, verItapua, centro, marcarYo })
 
 onMounted(async () => {
   const mod = await cargaLeaflet!
   L = ((mod as { default?: typeof Leaflet }).default ?? mod) as typeof Leaflet
+  // El agrupador de marcadores busca a Leaflet en window
+  ;(window as unknown as { L: typeof Leaflet }).L = L
+  await import('leaflet.markercluster')
+
   mapa = L.map(el.value!, {
     zoomControl: false,
     // Un solo lienzo para todo: si hay dos, el de arriba se come los toques del de abajo
@@ -308,8 +379,12 @@ onMounted(async () => {
     maxBoundsViscosity: 0.8,
     zoomSnap: 0.5,
     attributionControl: true,
-  }).setView(ENCARNACION.centro, 13)
+  })
+  mapa.fitBounds(itapua(), margen())
   mapa.attributionControl.setPrefix(false)
+  const tocar = () => (fijado = true)
+  el.value!.addEventListener('pointerdown', tocar, { once: true })
+  el.value!.addEventListener('wheel', tocar, { once: true, passive: true })
 
   const cfg = useRuntimeConfig().public
   const OSM = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
@@ -328,8 +403,17 @@ onMounted(async () => {
     if (++fallas === 6) fondo.setUrl(HOT)
   })
 
-  capas.nombres = L.layerGroup().addTo(mapa)
-  for (const k of ['hogares', 'rutas', 'riesgo', 'ayuda', 'vehiculos', 'oficiales'] as const) capas[k] = L.layerGroup()
+  nombres = L.layerGroup().addTo(mapa)
+  hogares = L.layerGroup()
+  racimo = L.markerClusterGroup({
+    maxClusterRadius: (z) => (z >= 15 ? 32 : 52),
+    showCoverageOnHover: false,
+    spiderfyOnMaxZoom: true,
+    animate: !reducir(),
+    iconCreateFunction: iconoGrupo,
+    spiderLegPolylineOptions: { weight: 1.5, color: '#13241a', opacity: 0.6 },
+    chunkedLoading: true,
+  }).addTo(mapa)
   aplicarCapa()
 
   // Los límites se piden cuando el mapa base ya cargó, para no competir con las teselas
@@ -381,6 +465,8 @@ function pintarTodo(e: Estado) {
   pintarVehiculos(e.vehiculos ?? [])
   pintarOficiales(e.oficiales ?? [])
   pintarZonas()
+  // Los primeros segundos el encuadre sigue a los datos (primero los guardados, después los nuevos)
+  if (!fijado && Date.now() - inicio < 20_000) encuadrar(e, !primeraCarga)
   primeraCarga = false
 }
 
@@ -408,62 +494,88 @@ onBeforeUnmount(() => mapa?.remove())
   from { transform: scale(0.6); opacity: 0; }
 }
 
-/* Punto de riesgo conocido: rombo blanco punteado */
-.riesgo-fijo {
+/* Señal vial sobre el mapa: más grande que en las listas y con borde blanco para despegarse del fondo */
+.senal-vial.en-mapa {
+  width: 46px;
+  height: 46px;
+}
+.senal-vial.en-mapa::before {
+  inset: 7px;
+  border-width: 3px;
+  box-shadow: 0 0 0 2.5px #fff, 0 3px 10px rgb(0 0 0 / 0.45);
+}
+.senal-vial.en-mapa svg {
+  width: 20px;
+  height: 20px;
+}
+
+/* Marcas juntas: la misma forma que el aviso más importante del grupo, con la cantidad adentro */
+.grupo-marca {
+  position: relative;
   display: grid;
   place-items: center;
-  width: 30px;
-  height: 30px;
-  color: #111;
-  position: relative;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
 }
-.riesgo-fijo::before {
+.grupo-marca .cartel {
+  position: relative;
+  font-size: 22px;
+  line-height: 1;
+}
+.grupo-marca::before {
   content: '';
   position: absolute;
-  inset: 6px;
-  background: rgb(255 255 255 / 0.85);
-  border: 2px dashed #111;
-  border-radius: 3px;
+  box-shadow: 0 0 0 2.5px #fff, 0 3px 10px rgb(0 0 0 / 0.4);
+}
+.grupo-ruta::before,
+.grupo-riesgo::before {
+  inset: 15%;
+  border-radius: 5px;
   transform: rotate(45deg);
 }
-.riesgo-fijo svg {
-  position: relative;
+.grupo-ruta::before {
+  background: var(--vial);
+  border: 3px solid #111;
 }
-
-/* Punto de ayuda: círculo verde */
-.marca-ayuda {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
+.grupo-ruta {
+  color: #111;
+}
+.grupo-riesgo::before {
+  background: #fff;
+  border: 3px solid var(--rojo);
+}
+.grupo-riesgo {
+  color: var(--rojo);
+}
+.grupo-oficial::before {
+  inset: 10%;
+  border-radius: 6px 6px 18px 18px;
+  background: var(--tinta);
+}
+.grupo-oficial {
+  color: #fff;
+}
+.grupo-ayuda::before,
+.grupo-vehiculo::before {
+  inset: 10%;
   border-radius: 50%;
   background: var(--verde);
+}
+.grupo-ayuda,
+.grupo-vehiculo {
   color: #fff;
-  box-shadow: 0 0 0 2.5px #fff, 0 2px 6px rgb(0 0 0 / 0.3);
 }
 
-/* Vehículo voluntario: cuadrado blanco con el vehículo en tinta */
-.marca-vehiculo {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 9px;
-  background: #fff;
-  color: var(--tinta);
-  box-shadow: 0 2px 6px rgb(0 0 0 / 0.3);
+/* Animación del agrupador al separar y juntar marcas (solo transform y opacidad) */
+.leaflet-cluster-anim .leaflet-marker-icon,
+.leaflet-cluster-anim .leaflet-marker-shadow {
+  transition: transform 300ms var(--ease), opacity 300ms var(--ease);
 }
-
-/* Aviso oficial: escudo cuadrado oscuro, como el cartel de número de ruta */
-.marca-oficial {
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 4px 4px 14px 14px;
-  background: var(--tinta);
-  color: #fff;
-  box-shadow: 0 0 0 2.5px #fff, 0 2px 6px rgb(0 0 0 / 0.35);
+@media (prefers-reduced-motion: reduce) {
+  .leaflet-cluster-anim .leaflet-marker-icon {
+    transition: none;
+  }
 }
 
 .nombre-distrito {
