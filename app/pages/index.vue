@@ -207,6 +207,9 @@ useSeoMeta({
           <span class="cartel marca-tape">Tape</span>
           <span class="marca-lugar">Itapúa</span>
         </h1>
+        <button type="button" class="acerca-boton" aria-label="Qué es Tape Itapúa y cómo funciona" @click="verAcerca = true">
+          <PhInfo :size="22" />
+        </button>
         <button type="button" class="selector" aria-haspopup="dialog" @click="verDistritos = true">
           <span class="selector-texto">{{ distritoActual.nombre }}</span>
           <PhCaretDown :size="18" aria-hidden="true" />
@@ -306,9 +309,6 @@ useSeoMeta({
       </div>
     </footer>
 
-    <button type="button" class="acerca-boton" aria-label="Acerca de Tape Itapúa" @click="verAcerca = true">
-      <PhInfo :size="20" />
-    </button>
 
     <LazyHojaReportar v-if="montadas.reportar" @mapa="elegirEnMapa" @unido="alUnir" />
     <LazyHojaDistritos v-if="montadas.distritos" v-model:abierto="verDistritos" :actual="distritoActual.id" :conteo="conteoPorDistrito" @elegir="irADistrito" />
@@ -537,17 +537,13 @@ useSeoMeta({
 }
 
 .acerca-boton {
-  position: absolute;
-  z-index: 500;
-  right: 10px;
-  top: calc(var(--arriba) + 128px);
   display: grid;
   place-items: center;
   width: 44px;
   height: 44px;
+  margin-left: auto;
   border-radius: 10px;
-  background: rgb(255 255 255 / 0.96);
-  box-shadow: var(--sombra-baja);
+  color: var(--tinta-suave);
   transition: background-color var(--t-corta) var(--ease);
 }
 .acerca-boton:hover {
@@ -590,10 +586,6 @@ useSeoMeta({
     right: 16px;
     bottom: 24px;
     width: 420px;
-  }
-  .acerca-boton {
-    top: 16px;
-    right: 16px;
   }
 }
 </style>

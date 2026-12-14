@@ -48,7 +48,8 @@ export default defineNuxtConfig({
 
   // Sin conexión: la app abre con lo último que se bajó (página, JS, fuentes, límites y teselas ya vistas)
   pwa: {
-    registerType: 'autoUpdate',
+    // Sin recarga automática: una versión nueva se aplica la próxima vez que se abre, nunca a mitad de un formulario
+    registerType: 'prompt',
     manifest: {
       name: 'Tape Itapúa',
       short_name: 'Tape Itapúa',
