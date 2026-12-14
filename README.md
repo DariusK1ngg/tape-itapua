@@ -8,7 +8,7 @@ Es una iniciativa independiente, **no es un sitio oficial y no reemplaza al 911*
 
 "Tape" quiere decir camino en guaraní.
 
-## Qué hace hoy (fase 1)
+## Qué hace
 
 - Mapa de los 30 distritos de Itapúa, con selector de distrito y límites de barrios y localidades del INE (Censo 2022).
 - Reporte del hogar: luz (y desde cuándo), agua, agua de la inundación, señal y operadora. Actualización de un toque: "volvió la luz", "se cortó el agua", "bajó el agua", "sigue igual".
@@ -18,6 +18,12 @@ Es una iniciativa independiente, **no es un sitio oficial y no reemplaza al 911*
 - Actualización en vivo (Supabase Realtime) y, si falla, consulta cada 30 s.
 - Antiabuso en el servidor: 1 envío por minuto por celular, tope por IP, campo trampa y hora del servidor.
 - Si no hay señal, el reporte queda guardado en el celular y se manda solo cuando vuelve.
+- Semáforo por barrio (zoom 13 o más) y por distrito, con el detalle de cada zona y cómo se calcula.
+- Puntos de ayuda que cargan los vecinos (agua, carga de celular, internet, comida, baño, donaciones). Se borran solos si nadie los confirma en 48 h. Los albergues los carga solo la moderación, con la fuente.
+- Vehículos y embarcaciones voluntarias. Duran 24 h y se renuevan desde el mismo celular. El teléfono aparece solo al tocar "contactar" y nunca sale en los datos públicos. Con 3 denuncias se ocultan hasta que la moderación los revise.
+- Capa oficial: avisos de la Municipalidad, COE, Gobernación, SEN, ANDE, ESSAP, Patrulla Caminera o DMH, siempre con enlace a la fuente.
+- Panel de moderación en `/panel`, pensado para el celular.
+- Funciona como app instalable (PWA): abre sin señal con lo último que se bajó.
 
 ## Cómo está armado
 
@@ -35,7 +41,7 @@ Los vecinos nunca hablan directo con la base. Todo pasa por las rutas de `server
 ### Carpetas
 
 - `app/`: páginas, componentes y composables de Vue.
-- `server/api/`: `estado` (lectura cacheada 10 s en la CDN), `hogar`, `hogar/rapido`, `rutas`, `rutas/[id]/voto`.
+- `server/api/`: `estado` (lectura cacheada 10 s en la CDN, una sola consulta), `hogar`, `hogar/rapido`, `rutas`, `rutas/[id]/voto`, `ayuda`, `ayuda/[id]/voto`, `vehiculos`, `vehiculos/[id]/contacto|renovar|denuncia`, `mod/*` (moderación) y `cron/latido`.
 - `server/db/schema.ts`: esquema de Drizzle. Las migraciones están en `drizzle/`.
 - `server/datos/riesgo.json`: puntos de riesgo conocidos (el seed).
 - `shared/`: lo que usan el cliente y el servidor. `telefonos.ts` es **el único archivo para editar teléfonos**, organizado por distrito.
@@ -131,6 +137,26 @@ Sin base configurada, el mapa abre igual y muestra "No pudimos traer datos nuevo
 ```powershell
 npm test
 ```
+
+### 9. Moderadores
+
+El registro público está apagado. Para sumar a alguien:
+
+1. Supabase → **Authentication → Users → Add user → Send invitation**, con su correo.
+2. Supabase → **SQL Editor**:
+
+```sql
+insert into roles (usuario_id, rol)
+select id, 'moderador' from auth.users where email = 'correo@ejemplo.com';
+```
+
+3. Esa persona entra a https://tape-itapua.vercel.app/panel, pone su correo y toca el enlace que le llega. No hay contraseñas.
+
+Para sacarlo: `delete from roles where usuario_id = '...'`. Cada acción del panel queda en `registro_moderacion`.
+
+### 10. Tareas programadas
+
+`vercel.json` corre `/api/cron/latido` una vez por día. Limpia contadores viejos del antiabuso y hace una consulta a la base para que el plan gratis de Supabase no la pause por inactividad.
 
 ## Límites y teléfonos
 

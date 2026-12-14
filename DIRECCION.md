@@ -6,7 +6,7 @@ Tape es camino. En Itapúa los caminos son de dos tipos: asfalto con carteles (P
 
 - El aviso de peligro en una ruta se dibuja como una **señal vial**: rombo amarillo con borde negro y el icono adentro. Cualquier persona que maneja por la PY06 lo reconoce sin leer. Ese amarillo es también el dorado del escudo.
 - Lo oficial (Municipalidad, COE, ANDE, Patrulla Caminera) va en un **escudo cuadrado oscuro**, como el cartel de número de ruta. Se distingue por la forma, no solo por el color.
-- Los hogares son **puntos chicos**; los barrios y localidades se pintan con el semáforo, con un rayado cuando hay pocos datos.
+- Los hogares son **puntos chicos**; los barrios y localidades se pintan con el semáforo; con menos de 3 reportes quedan en un gris casi transparente (el lienzo de Leaflet no dibuja rayados sin costo extra).
 - La interfaz es blanca, como la franja del medio de la bandera. El verde lleva las acciones (Reportar, enviar, pestaña y opción elegida). El rojo aparece poco: el foco del teclado y el distrito elegido.
 - La barra superior lleva las tres franjas de la bandera, finitas, en su borde de arriba. Es el único lugar donde aparece la bandera entera.
 
@@ -26,7 +26,7 @@ El verde de la bandera es más brillante; lo oscurecí a `#00733A` para que el t
 
 Funcionales (no son marca):
 - Señal vial: amarillo `#F2B200` con negro `#111111`. También el botón Emergencia y el 911.
-- Semáforo: rojo `#C62D2D`, amarillo `#D99A00`, verde `#3F8A3A`, gris `#8C918F` + rayado. Solo en el mapa y en los porcentajes, nunca en botones: así el verde de Reportar no se confunde con "todo bien".
+- Semáforo: rojo `#C62D2D`, amarillo `#D99A00`, verde `#3F8A3A`, gris `#8C918F` (casi transparente). Solo en el mapa y en los porcentajes, nunca en botones: así el verde de Reportar no se confunde con "todo bien".
 
 ## Tipografías (Fontshare)
 
@@ -70,3 +70,18 @@ Corto y directo, como se habla en Encarnación: "¿Tenés luz?", "Ruta cortada",
 - **SEN:** azul y rojo institucional y la alerta de El Niño. Tomé que lo oficial se marca como sello, no como un color más.
 - **Ushahidi / Google Crisis Map:** capas filtrables y la diferencia entre reporte ciudadano y fuente oficial.
 - **60fps.design, cta.gallery, footer.design:** estados del botón de enviar, el indicador de pestaña deslizante y un pie mínimo con créditos y licencias.
+
+## Marcadores del mapa
+
+Cada capa tiene una forma propia, para distinguirlas sin depender del color:
+
+| Qué | Forma | Colores |
+|---|---|---|
+| Aviso de vecino en una ruta | Rombo de señal vial | Amarillo con borde negro |
+| Punto de riesgo conocido | Rombo con borde punteado | Blanco y negro |
+| Punto de ayuda | Círculo | Verde con icono blanco |
+| Vehículo voluntario | Cuadrado redondeado | Blanco con el vehículo en tinta |
+| Aviso oficial | Escudo (cuadrado con la base redonda) | Tinta con icono blanco |
+| Hogar | Punto chico | Color del semáforo |
+
+Los iconos de bote a remo y moto de agua no existen en Phosphor: están dibujados a mano en `app/components/icono/`, con el mismo trazo (16 sobre 256) y los mismos extremos redondeados.
