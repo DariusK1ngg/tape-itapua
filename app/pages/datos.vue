@@ -59,8 +59,8 @@ const enlace = (c: Conjunto, f: string) => `/api/datos/${c}.${f}${distrito.value
         <div class="dat-nunca">
           <h2>Lo que nunca se publica</h2>
           <p>
-            Teléfonos de los voluntarios, identificadores de los celulares, direcciones IP, comentarios de los hogares y la ubicación
-            guardada de cada casa. Los hogares salen redondeados a unos 100 metros y los vehículos, a 1 kilómetro.
+            Teléfonos de los voluntarios, identificadores de los celulares, direcciones IP, comentarios de los hogares, la ubicación
+            guardada de cada casa y las fotos de los vecinos. Los hogares salen redondeados a unos 100 metros y los vehículos, a 1 kilómetro.
           </p>
         </div>
       </aside>

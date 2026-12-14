@@ -11,6 +11,7 @@ const { enviar } = useEnvios()
 const f = useState('form:ruta', () => ({ tipo: undefined as TipoRuta | undefined, comentario: '' }))
 const web = ref('')
 const estadoEnvio = ref<EstadoEnvio>('listo')
+const foto = ref<Blob | null>(null)
 const error = ref<string | null>(null)
 const avisoPeligro = ref(false)
 const avisoVisto = ref(false)
@@ -39,6 +40,7 @@ async function mandar() {
   }
   estadoEnvio.value = 'enviando'
   const r = await enviar('/api/rutas', cuerpo)
+  const mensajeFoto = r.tipo === 'error' ? null : await fotoDespues('ruta', foto.value, r, r.tipo === 'enviado' ? r.datos.ruta?.id : undefined)
   if (r.tipo === 'error') {
     estadoEnvio.value = 'listo'
     error.value = r.mensaje
@@ -48,7 +50,11 @@ async function mandar() {
   setTimeout(() => {
     f.value = { tipo: undefined, comentario: '' }
     estadoEnvio.value = 'listo'
-    emit('listo', r.tipo === 'enviado' && !!r.datos.unido)
+    foto.value = null
+    const unido = r.tipo === 'enviado' && !!r.datos.unido
+    emit('listo', unido)
+    // Si se sumó a un aviso que ya estaba, el mensaje de la foto va junto con ese
+    if (mensajeFoto) avisarEnMapa(unido ? `Ya había un aviso igual cerca: lo sumamos como confirmación. ${mensajeFoto}` : mensajeFoto)
   }, r.tipo === 'pendiente' ? 2600 : 1400)
 }
 </script>
@@ -77,6 +83,8 @@ async function mandar() {
     <input v-model="web" class="trampa" name="web" tabindex="-1" autocomplete="off" aria-hidden="true">
 
     <AvisoPeligro v-model:abierto="avisoPeligro" :distrito-id="lugar ? distritoEn(lugar.lat, lugar.lng)?.id : null" />
+
+    <ElegirFoto v-model="foto" />
 
     <p v-if="error" class="aviso-error" role="alert">{{ error }}</p>
     <p class="nota secundario">

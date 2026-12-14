@@ -32,6 +32,13 @@ const ultimo = computed(() => {
   const campo = props.zona.tipo === 'barrio' ? 'b' : 'd'
   return props.hogares.filter((h) => h[campo] === props.zona!.id).reduce<string | null>((m, h) => (!m || h.t > m ? h.t : m), null)
 })
+// Fotos que mandaron los hogares de esta zona (solo las aprobadas)
+const fotos = useFotos('hogar', () => {
+  const z = props.zona
+  if (!z) return null
+  const campo = z.tipo === 'barrio' ? 'b' : 'd'
+  return props.hogares.filter((h) => h[campo] === z.id).map((h) => h.id)
+})
 const distrito = computed(() => (props.zona?.tipo === 'barrio' ? distritoPorId(props.zona.id.slice(0, 4))?.nombre : null))
 
 const TEXTO = {
@@ -62,6 +69,7 @@ const TEXTO = {
         <BarraPorcentaje etiqueta="Con problemas de señal" :valor="resultado.senalMala" color="#13241a" />
       </div>
 
+      <FotosAviso :ids="fotos" :titulo="zona.nombre" />
       <button type="button" class="btn btn-tinta" @click="emit('reportar')">Contar cómo está mi casa</button>
       <Compartir :texto="textoCompartir" :url="url" secundario />
 

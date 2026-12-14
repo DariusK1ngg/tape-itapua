@@ -63,16 +63,4 @@ async function copiar() {
   align-items: center;
   gap: 8px;
 }
-.cambia-enter-active,
-.cambia-leave-active {
-  transition: opacity var(--t-corta) var(--ease), transform var(--t-corta) var(--ease);
-}
-.cambia-enter-from {
-  opacity: 0;
-  transform: translateY(6px);
-}
-.cambia-leave-to {
-  opacity: 0;
-  transform: translateY(-6px);
-}
 </style>

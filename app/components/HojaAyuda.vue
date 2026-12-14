@@ -6,6 +6,7 @@ import { ICONO_AYUDA } from '~/utils/iconos'
 
 const abierto = defineModel<boolean>('abierto', { required: true })
 const props = defineProps<{ punto: AyudaPublica | null }>()
+const fotos = useFotos('ayuda', () => props.punto?.id)
 const ahora = useAhora()
 const { enviar } = useEnvios()
 const enviando = ref<'sigue' | 'no_esta' | null>(null)
@@ -41,6 +42,7 @@ async function votar(voto: 'sigue' | 'no_esta') {
         </li>
       </ul>
       <p v-if="punto.detalle" class="detalle-comentario">{{ punto.detalle }}</p>
+      <FotosAviso :ids="fotos" :titulo="punto.nombre" />
       <p v-if="punto.horario" class="ayuda-horario"><strong>Horario:</strong> {{ punto.horario }}</p>
 
       <p v-if="punto.oficial" class="secundario ayuda-fuente">
@@ -65,6 +67,7 @@ async function votar(voto: 'sigue' | 'no_esta') {
           </div>
           <p v-if="mensaje" class="secundario detalle-msg" role="status">{{ mensaje }}</p>
         </div>
+        <AgregarFoto objeto="ayuda" :id="punto.id" />
       </template>
     </div>
   </Hoja>

@@ -40,7 +40,7 @@ const vehiculoId = ref<number | null>(null)
 const verVehiculos = ref(false)
 const oficialId = ref<number | null>(null)
 const verOficial = ref(false)
-const aviso = ref<string | null>(null)
+const aviso = useState<string | null>('aviso', () => null)
 
 // Cada hoja se descarga la primera vez que se abre; así la carga inicial queda liviana en 3G
 const montadas = reactive({
@@ -162,7 +162,7 @@ async function ubicarme() {
 function alUnir() {
   aviso.value = 'Ya había un aviso igual cerca: lo sumamos como confirmación.'
 }
-watch(aviso, (a) => a && setTimeout(() => (aviso.value = null), 4500))
+watch(aviso, (a) => a && setTimeout(() => aviso.value === a && (aviso.value = null), Math.max(4500, a.length * 60)))
 
 // Enlaces compartidos: /?d=0701 abre el distrito y /?t=12 abre ese aviso de ruta
 const ruta = useRoute()

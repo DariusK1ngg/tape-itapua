@@ -18,6 +18,7 @@ watch(() => props.ruta?.id, () => {
   votado.value = null
 })
 
+const fotos = useFotos('ruta', () => props.ruta?.id)
 const distrito = computed(() => distritoPorId(props.ruta?.d)?.nombre)
 const titulo = computed(() => (props.ruta ? NOMBRE_TIPO_RUTA[props.ruta.tipo] : 'Reporte'))
 const vecinos = computed(() => (props.ruta ? props.ruta.confirmaciones + 1 : 0))
@@ -53,6 +54,7 @@ async function votar(voto: 'sigue' | 'libre') {
       </div>
 
       <p v-if="ruta.comentario" class="detalle-comentario">“{{ ruta.comentario }}”</p>
+      <FotosAviso :ids="fotos" :titulo="titulo" />
       <p v-if="ruta.libres > 0" class="detalle-libres">
         {{ ruta.libres === 1 ? '1 vecino dice' : `${ruta.libres} vecinos dicen` }} que ya está libre.
       </p>
@@ -73,6 +75,7 @@ async function votar(voto: 'sigue' | 'libre') {
         </div>
         <p v-if="mensaje" class="secundario detalle-msg" role="status">{{ mensaje }}</p>
       </div>
+      <AgregarFoto objeto="ruta" :id="ruta.id" />
       <Compartir :texto="textoCompartir" :url="url" etiqueta="Avisar por WhatsApp" secundario />
     </div>
   </Hoja>

@@ -538,3 +538,17 @@ button {
   margin: 0 4px 0 0;
   vertical-align: -1px;
 }
+
+/* Cambio de texto o contenido en el mismo lugar (Copiar → Copiado, foto elegida) */
+.cambia-enter-active,
+.cambia-leave-active {
+  transition: opacity var(--t-corta) var(--ease), transform var(--t-corta) var(--ease);
+}
+.cambia-enter-from {
+  opacity: 0;
+  transform: translateY(6px);
+}
+.cambia-leave-to {
+  opacity: 0;
+  transform: translateY(-6px);
+}

@@ -13,6 +13,7 @@ const { enviar } = useEnvios()
 const f = useState('form:ayuda', () => ({ nombre: '', tipos: [] as TipoAyuda[], detalle: '', horario: '' }))
 const web = ref('')
 const estadoEnvio = ref<EstadoEnvio>('listo')
+const foto = ref<Blob | null>(null)
 const error = ref<string | null>(null)
 const tipos = (Object.keys(NOMBRE_TIPO_AYUDA) as TipoAyuda[]).filter((t) => t !== 'albergue')
 
@@ -33,6 +34,7 @@ async function mandar() {
   if (!v.success) return void (error.value = v.error.issues[0]?.message ?? 'Revisá los datos.')
   estadoEnvio.value = 'enviando'
   const r = await enviar('/api/ayuda', cuerpo)
+  const mensajeFoto = r.tipo === 'error' ? null : await fotoDespues('ayuda', foto.value, r, r.tipo === 'enviado' ? r.datos.ayuda?.id : undefined)
   if (r.tipo === 'error') {
     estadoEnvio.value = 'listo'
     error.value = r.mensaje
@@ -42,6 +44,8 @@ async function mandar() {
   setTimeout(() => {
     f.value = { nombre: '', tipos: [], detalle: '', horario: '' }
     estadoEnvio.value = 'listo'
+    foto.value = null
+    if (mensajeFoto) avisarEnMapa(mensajeFoto)
     emit('listo')
   }, r.tipo === 'pendiente' ? 2600 : 1400)
 }
@@ -78,6 +82,8 @@ async function mandar() {
     </label>
 
     <input v-model="web" class="trampa" name="web" tabindex="-1" autocomplete="off" aria-hidden="true">
+    <ElegirFoto v-model="foto" />
+
     <p v-if="error" class="aviso-error" role="alert">{{ error }}</p>
     <p class="nota secundario">Si nadie lo confirma en 48 horas, el punto se borra solo.</p>
     <BotonEnviar :estado="estadoEnvio" texto="Publicar punto de ayuda" />

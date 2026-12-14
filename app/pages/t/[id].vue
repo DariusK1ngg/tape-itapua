@@ -6,7 +6,7 @@ import { NOMBRE_TIPO_RUTA, type RutaPublica } from '#shared/tipos'
 import { ICONO_RUTA } from '~/utils/iconos'
 
 const id = String(useRoute().params.id)
-const { data } = await useFetch<{ tramo: RutaPublica | null; distrito: string }>(`/api/resumen/tramo/${id}`)
+const { data } = await useFetch<{ tramo: RutaPublica | null; distrito: string; fotos: number[] }>(`/api/resumen/tramo/${id}`)
 const t = computed(() => data.value?.tramo ?? null)
 const distrito = computed(() => data.value?.distrito ?? 'Itapúa')
 const sitio = useRuntimeConfig().public.siteUrl
@@ -39,6 +39,7 @@ useSeoMeta({
           {{ t.confirmaciones + 1 === 1 ? 'lo avisó 1 vecino' : `lo avisaron ${t.confirmaciones + 1} vecinos` }}
         </p>
         <p v-if="t.comentario" class="detalle-comentario">“{{ t.comentario }}”</p>
+        <FotosAviso :ids="data?.fotos ?? []" :titulo="NOMBRE_TIPO_RUTA[t.tipo]" />
         <p v-if="t.libres" class="tra-libres">{{ t.libres === 1 ? '1 vecino dice' : `${t.libres} vecinos dicen` }} que ya está libre.</p>
         <p class="secundario tra-nota">Es un aviso de vecinos, sin verificar. No te metas al agua ni cruces un puente cubierto. Ante una emergencia, llamá al 911.</p>
       </div>

@@ -39,9 +39,9 @@ export function useEstado() {
     }, espera)
   }
 
-  type Lista = 'hogares' | 'rutas' | 'ayuda' | 'vehiculos' | 'oficiales' | 'riesgo'
+  type Lista = 'hogares' | 'rutas' | 'ayuda' | 'vehiculos' | 'oficiales' | 'riesgo' | 'fotos'
 
-  function poner<K extends Lista>(lista: K, item: Estado[K][number]) {
+  function poner<K extends Lista>(lista: K, item: NonNullable<Estado[K]>[number]) {
     if (!estado.value) return
     const actual = (estado.value[lista] ?? []) as { id: number }[]
     estado.value = { ...estado.value, [lista]: [item, ...actual.filter((x) => x.id !== (item as { id: number }).id)] }
@@ -67,7 +67,7 @@ export function useEstado() {
     // Canal privado: la clave pública solo permite escuchar (política en realtime.messages)
     const canal = cliente.channel('itapua', { config: { private: true } })
     const eventos: [string, Lista][] = [
-      ['hogar', 'hogares'], ['ruta', 'rutas'], ['ayuda', 'ayuda'], ['vehiculo', 'vehiculos'], ['oficial', 'oficiales'], ['riesgo', 'riesgo'],
+      ['hogar', 'hogares'], ['ruta', 'rutas'], ['ayuda', 'ayuda'], ['vehiculo', 'vehiculos'], ['oficial', 'oficiales'], ['riesgo', 'riesgo'], ['foto', 'fotos'],
     ]
     // Con la pantalla apagada más de un minuto se corta el canal para ahorrar batería; al volver se reconecta y se trae todo
     let apagado: ReturnType<typeof setTimeout> | undefined

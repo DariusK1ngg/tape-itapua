@@ -25,6 +25,7 @@ const f = useState('form:vehiculo', () => ({
 }))
 const web = ref('')
 const estadoEnvio = ref<EstadoEnvio>('listo')
+const foto = ref<Blob | null>(null)
 const error = ref<string | null>(null)
 const tipos = TIPOS_VEHICULO.map((t) => ({ valor: t, texto: NOMBRE_TIPO_VEHICULO[t], icono: ICONO_VEHICULO[t] }))
 const esAgua = computed(() => !!f.value.tipo && EMBARCACIONES.includes(f.value.tipo))
@@ -57,6 +58,7 @@ async function mandar() {
   if (!v.success) return void (error.value = v.error.issues[0]?.message ?? 'Revisá los datos.')
   estadoEnvio.value = 'enviando'
   const r = await enviar('/api/vehiculos', cuerpo)
+  const mensajeFoto = r.tipo === 'error' ? null : await fotoDespues('vehiculo', foto.value, r, r.tipo === 'enviado' ? r.datos.vehiculo?.id : undefined)
   if (r.tipo === 'error') {
     estadoEnvio.value = 'listo'
     error.value = r.mensaje
@@ -71,6 +73,8 @@ async function mandar() {
   setTimeout(() => {
     f.value = { ...f.value, gratis: false }
     estadoEnvio.value = 'listo'
+    foto.value = null
+    if (mensajeFoto) avisarEnMapa(mensajeFoto)
     emit('listo')
   }, r.tipo === 'pendiente' ? 2600 : 1400)
 }
@@ -151,6 +155,8 @@ async function mandar() {
     </CheckboxRoot>
 
     <input v-model="web" class="trampa" name="web" tabindex="-1" autocomplete="off" aria-hidden="true">
+    <ElegirFoto v-model="foto" />
+
     <p v-if="error" class="aviso-error" role="alert">{{ error }}</p>
     <p class="nota secundario">El ofrecimiento dura 24 horas. Lo renovás con un toque desde este mismo celular.</p>
     <BotonEnviar :estado="estadoEnvio" texto="Publicar mi vehículo" />

@@ -17,6 +17,7 @@ const denunciando = ref(false)
 const denunciado = ref(false)
 const renovado = ref(false)
 
+const fotos = useFotos('vehiculo', () => props.v.id)
 const distritos = computed(() => props.v.distritos.map((d) => distritoPorId(d)?.nombre).filter(Boolean).join(', '))
 const enlace = computed(() => {
   if (!telefono.value) return null
@@ -63,6 +64,7 @@ async function renovar() {
         <p class="secundario vehiculo-sub">{{ v.capacidad }}</p>
       </div>
     </div>
+    <FotosAviso :ids="fotos" :titulo="NOMBRE_TIPO_VEHICULO[v.tipo]" />
     <dl class="vehiculo-datos">
       <div><dt>Va a</dt><dd>{{ v.zona }}<span v-if="distritos" class="secundario"> ({{ distritos }})</span></dd></div>
       <div><dt>Horario</dt><dd>{{ v.horario }}</dd></div>

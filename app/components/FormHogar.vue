@@ -20,6 +20,7 @@ const f = useState('form:hogar', () => ({
 }))
 const web = ref('')
 const estadoEnvio = ref<EstadoEnvio>('listo')
+const foto = ref<Blob | null>(null)
 const error = ref<string | null>(null)
 const avisoPeligro = ref(false)
 const avisoVisto = ref(false)
@@ -61,6 +62,7 @@ async function mandar() {
   }
   estadoEnvio.value = 'enviando'
   const r = await enviar('/api/hogar', cuerpo)
+  const mensajeFoto = r.tipo === 'error' ? null : await fotoDespues('hogar', foto.value, r, r.tipo === 'enviado' ? r.datos.hogar?.id : undefined)
   if (r.tipo === 'error') {
     estadoEnvio.value = 'listo'
     error.value = r.mensaje
@@ -71,6 +73,8 @@ async function mandar() {
   setTimeout(() => {
     f.value.comentario = ''
     estadoEnvio.value = 'listo'
+    foto.value = null
+    if (mensajeFoto) avisarEnMapa(mensajeFoto)
     emit('listo')
   }, r.tipo === 'pendiente' ? 2600 : 1400)
 }
@@ -165,6 +169,8 @@ async function mandar() {
     <input v-model="web" class="trampa" name="web" tabindex="-1" autocomplete="off" aria-hidden="true">
 
     <AvisoPeligro v-model:abierto="avisoPeligro" :distrito-id="lugar ? distritoEn(lugar.lat, lugar.lng)?.id : null" />
+
+    <ElegirFoto v-model="foto" />
 
     <p v-if="error" class="aviso-error" role="alert">{{ error }}</p>
     <p class="nota secundario">No pedimos nombre ni teléfono. En el mapa tu casa se ve como un punto aproximado (unos 100 m).</p>

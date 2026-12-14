@@ -22,8 +22,13 @@ interface Cola {
   ayuda: { id: number; nombre: string; tipos: TipoAyuda[]; detalle: string | null; oficial: boolean; lat: number; lng: number; distritoId: string | null }[]
   oficiales: { id: number; tipo: TipoOficial; titulo: string; fuente: string; fuenteUrl: string; lat: number | null; lng: number | null; distritoId: string | null; vigenteHasta: string }[]
   registro: { creado: string; accion: string; objeto: string; objetoId: string; detalle: string | null }[]
+  fotos: FotoMod[]
 }
-type Objeto = 'vehiculo' | 'ruta' | 'ayuda' | 'riesgo' | 'oficial'
+interface FotoMod {
+  id: number; objeto: 'ruta' | 'hogar' | 'ayuda' | 'vehiculo'; objetoId: number; estado: 'pendiente' | 'aprobada'; creado: string
+  distritoId: string | null; detalle: string | null; url: string | null
+}
+type Objeto = 'vehiculo' | 'ruta' | 'ayuda' | 'riesgo' | 'oficial' | 'foto'
 type Seccion = 'revisar' | 'publicar' | 'mapa' | 'registro'
 
 const { sesion, cargar, pedirEnlace, api, salir } = useSesion()
@@ -36,7 +41,7 @@ const enlaceEnviado = ref(false)
 const error = ref<string | null>(null)
 const seccion = ref<Seccion>('revisar')
 const seccionTexto = computed({ get: () => seccion.value as string, set: (v) => (seccion.value = v as Seccion) })
-const capa = ref<'rutas' | 'ayuda' | 'oficiales' | 'riesgo'>('rutas')
+const capa = ref<'rutas' | 'ayuda' | 'oficiales' | 'riesgo' | 'fotos'>('rutas')
 const capaTexto = computed({ get: () => capa.value as string, set: (v) => (capa.value = v as typeof capa.value) })
 
 const MOTIVO: Record<string, string> = { cobra: 'Cobra por la ayuda', no_responde: 'No responde', otro: 'Otra cosa' }
@@ -52,14 +57,25 @@ const clave = (o: Objeto, id: number) => `${o}:${id}`
 const denuncias = computed(() => (cola.value?.revision ?? []).filter((v) => !ocultos.has(clave('vehiculo', v.id)) && !resueltos.has(clave('vehiculo', v.id))))
 const sinVerificar = computed(() => (cola.value?.sinVerificar ?? []).filter((v) => !ocultos.has(clave('vehiculo', v.id)) && !resueltos.has(clave('vehiculo', v.id))))
 const riesgoPendiente = computed(() => (cola.value?.riesgo ?? []).filter((p) => p.aVerificar && !ocultos.has(clave('riesgo', p.id)) && !resueltos.has(clave('riesgo', p.id))))
-const pendientes = computed(() => denuncias.value.length + sinVerificar.value.length + riesgoPendiente.value.length)
+const fotosPendientes = computed(() => (cola.value?.fotos ?? []).filter((f) => f.estado === 'pendiente' && !ocultos.has(clave('foto', f.id)) && !resueltos.has(clave('foto', f.id))))
+const pendientes = computed(() => fotosPendientes.value.length + denuncias.value.length + sinVerificar.value.length + riesgoPendiente.value.length)
+
+// Qué muestra la foto, en palabras, para decidir rápido
+function deQueEs(f: FotoMod) {
+  const lugar = f.distritoId ? ` · ${nombreDistrito(f.distritoId)}` : ''
+  if (f.objeto === 'ruta') return `Aviso de ruta: ${f.detalle ? NOMBRE_TIPO_RUTA[f.detalle as TipoRuta].toLowerCase() : 'sin datos'}${lugar}`
+  if (f.objeto === 'ayuda') return `Punto de ayuda “${f.detalle ?? ''}”${lugar}`
+  if (f.objeto === 'vehiculo') return `Vehículo: ${f.detalle ? NOMBRE_TIPO_VEHICULO[f.detalle as TipoVehiculo].toLowerCase() : ''}`
+  return `Un hogar${lugar}`
+}
 const vigentes = computed(() => ({
   rutas: (cola.value?.rutas ?? []).filter((x) => !ocultos.has(clave('ruta', x.id))),
   ayuda: (cola.value?.ayuda ?? []).filter((x) => !ocultos.has(clave('ayuda', x.id))),
   oficiales: (cola.value?.oficiales ?? []).filter((x) => !ocultos.has(clave('oficial', x.id))),
   riesgo: (cola.value?.riesgo ?? []).filter((x) => !ocultos.has(clave('riesgo', x.id))),
+  fotos: (cola.value?.fotos ?? []).filter((x) => x.estado === 'aprobada' && !ocultos.has(clave('foto', x.id))),
 }))
-const totalVigentes = computed(() => vigentes.value.rutas.length + vigentes.value.ayuda.length + vigentes.value.oficiales.length)
+const totalVigentes = computed(() => vigentes.value.rutas.length + vigentes.value.ayuda.length + vigentes.value.oficiales.length + vigentes.value.fotos.length)
 
 const tostada = ref<{ texto: string; deshacer?: () => void } | null>(null)
 let tTostada: ReturnType<typeof setTimeout> | undefined
@@ -98,14 +114,24 @@ async function entrar() {
 
 const TEXTO_HECHO: Record<string, string> = {
   ocultar: 'Oculto del mapa.', restaurar: 'Publicado de nuevo.', verificar: 'Vehículo verificado.', confirmar: 'Ubicación confirmada.',
+  aprobar: 'Foto publicada.',
 }
 
-async function accion(objeto: Objeto, id: number, que: 'ocultar' | 'restaurar' | 'verificar' | 'confirmar') {
+async function accion(objeto: Objeto, id: number, que: 'ocultar' | 'restaurar' | 'verificar' | 'confirmar' | 'aprobar') {
   const k = clave(objeto, id)
   const conjunto = que === 'ocultar' ? ocultos : resueltos
   conjunto.add(k)
   try {
     await api('/api/mod/accion', { method: 'POST', body: { objeto, id, accion: que } })
+    // Una foto rechazada se borra al momento: no tiene vuelta atrás
+    if (objeto === 'foto') {
+      if (que === 'aprobar') {
+        const f = cola.value?.fotos.find((x) => x.id === id)
+        if (f) f.estado = 'aprobada'
+        resueltos.delete(k)
+      }
+      return avisar(que === 'aprobar' ? 'Foto publicada.' : 'Foto borrada.')
+    }
     avisar(TEXTO_HECHO[que]!, que === 'ocultar' ? () => deshacer(objeto, id) : undefined)
   } catch (e) {
     conjunto.delete(k)
@@ -184,9 +210,12 @@ async function publicar() {
   }
 }
 
-const VERBO: Record<string, string> = { ocultar: 'Ocultó', restaurar: 'Volvió a publicar', verificar: 'Verificó', confirmar: 'Confirmó', publicar: 'Publicó' }
+const VERBO: Record<string, string> = {
+  ocultar: 'Ocultó', restaurar: 'Volvió a publicar', verificar: 'Verificó', confirmar: 'Confirmó', publicar: 'Publicó',
+  aprobar: 'Aprobó', rechazar: 'Rechazó', quitar: 'Quitó',
+}
 const COSA: Record<string, string> = {
-  vehiculo: 'el vehículo', ruta: 'el aviso de ruta', ayuda: 'el punto de ayuda', riesgo: 'el punto de riesgo', oficial: 'el aviso oficial', albergue: 'el albergue',
+  foto: 'la foto', vehiculo: 'el vehículo', ruta: 'el aviso de ruta', ayuda: 'el punto de ayuda', riesgo: 'el punto de riesgo', oficial: 'el aviso oficial', albergue: 'el albergue',
 }
 const hora = (f: string) => new Date(f).toLocaleString('es-PY', { dateStyle: 'short', timeStyle: 'short' })
 
@@ -286,9 +315,21 @@ onMounted(async () => {
             </button>
           </div>
           <p v-if="cola && !pendientes" class="panel-vacio">
-            Nada pendiente. Acá aparecen los vehículos que se ofrecen, los que reciben denuncias y los puntos de riesgo sin confirmar.
+            Nada pendiente. Acá aparecen las fotos que mandan los vecinos, los vehículos que se ofrecen, los que reciben denuncias y los puntos de riesgo sin confirmar.
           </p>
           <TransitionGroup tag="div" name="lista" class="panel-tarjetas">
+            <article v-for="f in fotosPendientes" :key="`f${f.id}`" class="panel-tarjeta panel-foto">
+              <a v-if="f.url" :href="f.url" target="_blank" rel="noopener" class="panel-foto-img" aria-label="Abrir la foto en grande">
+                <img :src="f.url" alt="Foto mandada por un vecino, sin revisar" loading="lazy">
+              </a>
+              <p class="panel-tipo">Foto nueva · {{ haceTexto(f.creado, ahora) }}</p>
+              <h2>{{ deQueEs(f) }}</h2>
+              <p class="secundario">Rechazá si se ven caras, patentes, el frente de una casa o algo que no tenga que ver.</p>
+              <div class="panel-botones">
+                <button type="button" class="btn btn-suave" @click="accion('foto', f.id, 'ocultar')">Rechazar</button>
+                <button type="button" class="btn btn-tinta" @click="accion('foto', f.id, 'aprobar')">Publicar</button>
+              </div>
+            </article>
             <article v-for="v in denuncias" :key="`d${v.id}`" class="panel-tarjeta alerta">
               <p class="panel-tipo">Denuncia · oculto hasta que lo revises</p>
               <h2>{{ NOMBRE_TIPO_VEHICULO[v.tipo] }}, {{ v.capacidad }}</h2>
@@ -394,9 +435,22 @@ onMounted(async () => {
               { valor: 'oficiales', texto: `Oficiales (${vigentes.oficiales.length})` },
               { valor: 'ayuda', texto: `Ayuda (${vigentes.ayuda.length})` },
               { valor: 'riesgo', texto: `Riesgo (${vigentes.riesgo.length})` },
+              { valor: 'fotos', texto: `Fotos (${vigentes.fotos.length})` },
             ]"
           />
-          <TransitionGroup tag="ul" name="lista" class="panel-filas" role="list">
+          <TransitionGroup v-if="capa === 'fotos'" tag="div" name="lista" class="panel-tarjetas">
+            <article v-for="f in vigentes.fotos" :key="`fa${f.id}`" class="panel-tarjeta panel-foto">
+              <a v-if="f.url" :href="f.url" target="_blank" rel="noopener" class="panel-foto-img" aria-label="Abrir la foto en grande">
+                <img :src="f.url" alt="Foto publicada" loading="lazy">
+              </a>
+              <h2>{{ deQueEs(f) }}</h2>
+              <p class="secundario">Publicada {{ haceTexto(f.creado, ahora) }}</p>
+              <div class="panel-botones una">
+                <button type="button" class="btn btn-suave" @click="accion('foto', f.id, 'ocultar')">Quitar y borrar</button>
+              </div>
+            </article>
+          </TransitionGroup>
+          <TransitionGroup v-else tag="ul" name="lista" class="panel-filas" role="list">
             <template v-if="capa === 'rutas'">
               <li v-for="r in vigentes.rutas" :key="`r${r.id}`" class="panel-fila">
                 <span class="senal-vial" aria-hidden="true"><component :is="ICONO_RUTA[r.tipo]" :size="18" /></span>
@@ -602,6 +656,7 @@ onMounted(async () => {
   position: relative;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  align-items: start;
   gap: 12px;
 }
 .panel-tarjeta {
@@ -651,6 +706,23 @@ onMounted(async () => {
   grid-template-columns: 1fr 1fr;
   gap: 8px;
   margin-top: 10px;
+}
+.panel-botones.una {
+  grid-template-columns: 1fr;
+}
+.panel-foto-img {
+  display: block;
+  margin: -6px -8px 8px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--fondo-2);
+  aspect-ratio: 4 / 3;
+}
+.panel-foto-img img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
 .panel-botones .btn {
   min-height: 46px;
