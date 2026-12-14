@@ -384,22 +384,39 @@ onMounted(async () => {
   racimo = L.markerClusterGroup({
     maxClusterRadius: (z) => (z >= 15 ? 32 : 52),
     showCoverageOnHover: false,
-    spiderfyOnMaxZoom: true,
+    // El toque sobre un grupo lo maneja `tocarGrupo`, abajo
+    zoomToBoundsOnClick: false,
+    spiderfyOnMaxZoom: false,
     spiderfyDistanceMultiplier: 2.6,
     animate: !reducir(),
     iconCreateFunction: iconoGrupo,
     spiderLegPolylineOptions: { weight: 1.5, color: '#13241a', opacity: 0.6 },
     chunkedLoading: true,
   }).addTo(mapa)
-  // Marcas en el mismo lugar: el primer toque las abre en abanico y tocar otra vez el centro las vuelve a juntar
-  // `abierto` se marca cuando termina de abrirse, así el toque que lo abre no lo cierra en el mismo momento
+  // Tocar un grupo siempre acerca. Si sus marcas están en el mismo lugar exacto, acerca hasta la calle y ahí
+  // las abre en abanico. Tocar otra vez el centro de un grupo abierto lo vuelve a juntar.
   let abierto: Leaflet.MarkerCluster | null = null
   racimo.on('spiderfied', (e) => (abierto = (e as unknown as { cluster: Leaflet.MarkerCluster }).cluster))
   racimo.on('unspiderfied', () => (abierto = null))
-  racimo.on('clusterclick', (e) => {
+  function tocarGrupo(e: Leaflet.LeafletEvent) {
+    const original = (e as unknown as { originalEvent?: KeyboardEvent }).originalEvent
+    if (e.type === 'clusterkeypress' && original?.key !== 'Enter') return
     const grupo = (e as unknown as { layer: Leaflet.MarkerCluster }).layer
-    if (abierto && grupo === abierto) grupo.unspiderfy()
-  })
+    if (abierto && grupo === abierto) return grupo.unspiderfy()
+    // Ya a nivel de calle, si siguen juntas es porque están a pocos metros: se abren
+    if (mapa.getZoom() >= 16) return grupo.spiderfy()
+    const caja = grupo.getBounds()
+    const mismoLugar = caja.getNorthEast().distanceTo(caja.getSouthWest()) < 15
+    if (!mismoLugar) return grupo.zoomToBounds({ padding: [48, 48] })
+    // Al acercar, el grupo se rehace: se busca el nuevo a partir de una de sus marcas
+    const una = grupo.getAllChildMarkers()[0]
+    mapa.once('moveend', () => setTimeout(() => {
+      const nuevo = una ? racimo.getVisibleParent(una) : null
+      if (nuevo && nuevo !== una && 'spiderfy' in nuevo) (nuevo as Leaflet.MarkerCluster).spiderfy()
+    }, 350))
+    mapa.flyTo(grupo.getLatLng(), 16, { duration: reducir() ? 0 : 0.6 })
+  }
+  racimo.on('clusterclick clusterkeypress', tocarGrupo)
   aplicarCapa()
 
   // Los límites se piden cuando el mapa base ya cargó, para no competir con las teselas
