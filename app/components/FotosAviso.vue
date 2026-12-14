@@ -99,9 +99,13 @@ function mover(paso: number) {
 .visor:focus {
   outline: none;
 }
+/* Alto explícito: dentro de la grilla un max-height en % no limita y la foto se salía en pantallas bajas */
 .visor-img {
-  max-width: 100%;
-  max-height: 100%;
+  max-width: min(100%, 1400px);
+  max-height: calc(100dvh - var(--arriba) - var(--abajo) - 128px);
+  min-height: 0;
+  width: auto;
+  height: auto;
   border-radius: 10px;
   object-fit: contain;
 }

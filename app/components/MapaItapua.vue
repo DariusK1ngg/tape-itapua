@@ -321,6 +321,15 @@ function irA(lat: number, lng: number, zoom = 14) {
   mapa?.flyTo([lat, lng], zoom, { duration: reducir() ? 0 : 0.6 })
 }
 
+// Vuela a un punto y lo deja en la parte del mapa que no tapa la hoja abierta (a la derecha en pantallas anchas, arriba en el celular)
+function irAVisible(lat: number, lng: number, zoom = 16) {
+  if (!mapa) return
+  const ancho = innerWidth >= 900
+  const p = mapa.project([lat, lng], zoom)
+  const corrido = ancho ? p.subtract([Math.min(250, innerWidth / 4), 0]) : p.add([0, innerHeight * 0.22])
+  mapa.flyTo(mapa.unproject(corrido, zoom), zoom, { duration: reducir() ? 0 : 0.6 })
+}
+
 // Vuela a la ciudad cabecera, que siempre está dentro del distrito
 function irADistrito(d: Distrito) {
   irA(d.centro[0], d.centro[1], 13)
@@ -339,7 +348,7 @@ function marcarYo(lat: number, lng: number, precision: number) {
   if (precision > 0) irA(lat, lng, precision < 200 ? 16 : 14)
 }
 
-defineExpose({ irA, irADistrito, verItapua, centro, marcarYo })
+defineExpose({ irA, irAVisible, irADistrito, verItapua, centro, marcarYo })
 
 onMounted(async () => {
   const mod = await cargaLeaflet!

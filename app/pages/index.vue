@@ -7,11 +7,12 @@ import type { Distrito } from '~/utils/distritos'
 
 const { estado, descargado, conexion, iniciar: iniciarEstado, traer } = useEstado()
 const { pendientes, iniciar: iniciarEnvios } = useEnvios()
-const { lugar, eligiendoEnMapa, abierto: reportarAbierto, tipo: tipoReporte, pedirGps } = useReporte()
+const { lugar, eligiendoEnMapa, abierto: reportarAbierto, tipo: tipoReporte, errorGps, pedirGps, ubicacionAproximada } = useReporte()
 const ahora = useAhora()
 
 const mapa = ref<{
   irA: (lat: number, lng: number, zoom?: number) => void
+  irAVisible: (lat: number, lng: number, zoom?: number) => void
   irADistrito: (d: Distrito) => void
   verItapua: () => void
   centro: () => { lat: number; lng: number }
@@ -78,6 +79,11 @@ const conteoPorDistrito = computed(() => {
 const ultimoTramo = computed(() => rutasDistrito.value.reduce<string | null>((m, r) => (!m || r.actualizado > m ? r.actualizado : m), null))
 const horaDatos = computed(() => (descargado.value ? haceTexto(descargado.value, ahora.value) : null))
 
+function irARuta(id: number) {
+  const r = rutas.value.find((x) => x.id === id)
+  if (r) mapa.value?.irAVisible(r.lat, r.lng, 16)
+  abrirRuta(id)
+}
 function abrirRuta(id: number) {
   verRiesgo.value = false
   verTramos.value = false
@@ -138,6 +144,7 @@ function elegirEnMapa() {
   reportarAbierto.value = false
   eligiendoEnMapa.value = true
   if (lugar.value) mapa.value?.irA(lugar.value.lat, lugar.value.lng, 17)
+  else ubicacionAproximada().then((a) => a && eligiendoEnMapa.value && mapa.value?.irA(a.lat, a.lng, 13))
 }
 function confirmarLugar() {
   const c = mapa.value?.centro()
@@ -156,8 +163,10 @@ function avisarEnRiesgo(p: RiesgoPublico) {
 }
 async function ubicarme() {
   const l = await pedirGps()
-  if (l) mapa.value?.marcarYo(l.lat, l.lng, l.precision ?? 0)
-  else aviso.value = 'No se pudo leer tu ubicación.'
+  if (l) return mapa.value?.marcarYo(l.lat, l.lng, l.precision ?? 0)
+  aviso.value = errorGps.value ?? 'No se pudo leer tu ubicación.'
+  const a = await ubicacionAproximada()
+  if (a) mapa.value?.irA(a.lat, a.lng, 13)
 }
 function alUnir() {
   aviso.value = 'Ya había un aviso igual cerca: lo sumamos como confirmación.'
@@ -178,8 +187,7 @@ function abrirDesdeEnlace() {
     (lista) => {
       const r = lista?.find((x) => x.id === t)
       if (!r) return
-      mapa.value?.irA(r.lat, r.lng, 16)
-      abrirRuta(r.id)
+      irARuta(r.id)
       parar()
     },
     { immediate: true },
@@ -341,7 +349,7 @@ useSeoMeta({
     <LazyHojaReportar v-if="montadas.reportar" @mapa="elegirEnMapa" @unido="alUnir" />
     <LazyHojaDistritos v-if="montadas.distritos" v-model:abierto="verDistritos" :actual="distritoActual?.id ?? null" :conteo="conteoPorDistrito" @elegir="irADistrito" />
     <LazyHojaEmergencia v-if="montadas.emergencia" v-model:abierto="verEmergencia" :distrito-id="distritoActual?.id" />
-    <LazyHojaTramos v-if="montadas.tramos" v-model:abierto="verTramos" :rutas="rutas" :distrito-id="distritoActual?.id" @ruta="abrirRuta" />
+    <LazyHojaTramos v-if="montadas.tramos" v-model:abierto="verTramos" :rutas="rutas" :distrito-id="distritoActual?.id" @ruta="irARuta" />
     <LazyHojaRuta v-if="montadas.ruta" v-model:abierto="verRuta" :ruta="rutaElegida" />
     <LazyHojaRiesgo v-if="montadas.riesgo" v-model:abierto="verRiesgo" :punto="riesgoElegido" :rutas="rutas" @avisar="avisarEnRiesgo" @ruta="abrirRuta" />
     <LazyHojaAcerca v-if="montadas.acerca" v-model:abierto="verAcerca" :distrito-id="distritoActual?.id" @actualizar="traer" />

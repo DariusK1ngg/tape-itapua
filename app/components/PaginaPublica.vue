@@ -35,7 +35,7 @@ defineProps<{ seccion?: 'distritos' | 'datos' }>()
           Límites de distritos, barrios y localidades: INE, Censo 2022. Mapa: © OpenStreetMap.
         </p>
         <p>
-          Código MIT, basado en el
+          Código MIT, <a href="https://github.com/DariusK1ngg/tape-itapua" target="_blank" rel="noopener">abierto en GitHub</a>, basado en el
           <a href="https://github.com/guidoboselli/mapaemergencia" target="_blank" rel="noopener">Mapa de emergencia de Asunción</a>
           de Guido Boselli.
         </p>

@@ -61,7 +61,7 @@ const distrito = computed(() => distritoPorId(props.distritoId))
         </p>
         <p>
           Límites de distritos, barrios y localidades: INE, Censo 2022. Mapa: © OpenStreetMap.
-          Datos de los reportes: CC BY 4.0. Código: MIT.
+          Datos de los reportes: CC BY 4.0. Código MIT, <a href="https://github.com/DariusK1ngg/tape-itapua" target="_blank" rel="noopener">abierto en GitHub</a>.
         </p>
       </div>
     </div>
