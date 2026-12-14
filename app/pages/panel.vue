@@ -308,6 +308,7 @@ onMounted(async () => {
   margin: 0 auto;
   padding: calc(var(--arriba) + 16px) 16px calc(var(--abajo) + 48px);
   display: grid;
+  align-content: start;
   gap: 24px;
   background: var(--superficie);
   min-height: 100%;
