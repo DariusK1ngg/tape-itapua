@@ -50,6 +50,11 @@ async function copiar() {
 .compartir-copiar {
   min-width: 150px;
 }
+@media (max-width: 420px) {
+  .compartir {
+    grid-template-columns: 1fr;
+  }
+}
 .compartir-copiar.hecho {
   background: var(--fondo-3);
 }

@@ -199,9 +199,10 @@ const imprimir = () => window.print()
 .resumen-lista a {
   color: var(--verde);
 }
-.resumen-telefonos strong {
-  display: inline-block;
-  min-width: 130px;
+.resumen-telefonos li {
+  display: grid;
+  grid-template-columns: 124px 1fr;
+  gap: 12px;
 }
 .resumen-nota {
   margin: 0;

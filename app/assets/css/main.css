@@ -348,6 +348,7 @@ button {
 
 /* Aviso de vecino en ruta: rombo de señal vial */
 .senal-vial {
+  flex: none;
   display: grid;
   place-items: center;
   width: 38px;
