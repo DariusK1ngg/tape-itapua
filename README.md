@@ -24,6 +24,9 @@ Es una iniciativa independiente, **no es un sitio oficial y no reemplaza al 911*
 - Capa oficial: avisos de la Municipalidad, COE, Gobernación, SEN, ANDE, ESSAP, Patrulla Caminera o DMH, siempre con enlace a la fuente.
 - Panel de moderación en `/panel`, pensado para el celular.
 - Funciona como app instalable (PWA): abre sin señal con lo último que se bajó.
+- Compartir por WhatsApp el estado de un distrito, un barrio o un tramo, con imagen de vista previa que lleva el resumen y la hora.
+- Página por distrito para radios y medios, lista para imprimir o capturar: `/d/0701` (Encarnación), `/b/<barrio>`, `/t/<aviso>`.
+- Datos abiertos en `/datos`: CSV, GeoJSON y API de solo lectura, con licencia CC BY 4.0.
 
 ## Cómo está armado
 
@@ -154,7 +157,14 @@ select id, 'moderador' from auth.users where email = 'correo@ejemplo.com';
 
 Para sacarlo: `delete from roles where usuario_id = '...'`. Cada acción del panel queda en `registro_moderacion`.
 
-### 10. Tareas programadas
+### 10. Compartir y datos abiertos
+
+- Páginas para compartir: `/d/<distrito>`, `/b/<barrio>` y `/t/<aviso>`. Vercel las guarda 60 s (ISR).
+- Imagen de vista previa: `/og/distrito/0701.png`, `/og/barrio/<id>.png` y `/og/tramo/<id>.png`. Se dibuja en el servidor con resvg (`server/utils/imagen.ts`) y la fuente Switzer (`server/fuentes`). La palabra "TAPE" va como trazo (`server/utils/marca.ts`), porque el TTF de Tanker de Fontshare trae mal su nombre interno.
+- Datos abiertos: `/api/datos/<conjunto>.<csv|geojson|json>`, donde el conjunto es `rutas`, `hogares`, `barrios`, `ayuda`, `vehiculos`, `oficiales` o `riesgo`. Acepta `?desde=` (fecha ISO, hasta 31 días) y `?distrito=` (código INE). Caché de 60 s y 60 pedidos cada 10 minutos por conexión. Las columnas permitidas están en `shared/datos.ts`.
+- Los enlaces `/?d=0701` y `/?t=12` abren el mapa en ese distrito o en ese aviso.
+
+### 11. Tareas programadas
 
 `vercel.json` corre `/api/cron/latido` una vez por día. Limpia contadores viejos del antiabuso y hace una consulta a la base para que el plan gratis de Supabase no la pause por inactividad.
 
