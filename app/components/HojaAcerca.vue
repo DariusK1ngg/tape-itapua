@@ -1,6 +1,10 @@
 <script setup lang="ts">
+import { PhCaretRight, PhRadio, PhTable } from '@phosphor-icons/vue'
+
 const abierto = defineModel<boolean>('abierto', { required: true })
+const props = defineProps<{ distritoId?: string | null }>()
 const emit = defineEmits<{ actualizar: [] }>()
+const distrito = computed(() => distritoPorId(props.distritoId))
 </script>
 
 <template>
@@ -10,6 +14,34 @@ const emit = defineEmits<{ actualizar: [] }>()
         Un mapa que arman los vecinos de Itapúa durante los temporales: qué rutas, caminos y puentes tienen problemas y cómo
         están las casas de cada barrio. <strong>No es un sitio oficial y no reemplaza al 911.</strong>
       </p>
+
+      <nav class="enlaces" aria-label="Páginas públicas">
+        <NuxtLink :to="distrito ? `/d/${distrito.id}` : '/d'" class="enlace-fila">
+          <PhRadio :size="24" aria-hidden="true" />
+          <span class="enlace-texto">
+            <strong>{{ distrito ? `Estado de ${distrito.nombre}` : 'Estado por distrito' }}</strong>
+            <span class="secundario">Para leer en la radio o imprimir. Se actualiza solo.</span>
+          </span>
+          <PhCaretRight :size="18" aria-hidden="true" />
+        </NuxtLink>
+        <NuxtLink v-if="distrito" to="/d" class="enlace-fila">
+          <PhRadio :size="24" aria-hidden="true" />
+          <span class="enlace-texto">
+            <strong>Los 30 distritos</strong>
+            <span class="secundario">Tramos con problemas y hogares de cada uno.</span>
+          </span>
+          <PhCaretRight :size="18" aria-hidden="true" />
+        </NuxtLink>
+        <NuxtLink to="/datos" class="enlace-fila">
+          <PhTable :size="24" aria-hidden="true" />
+          <span class="enlace-texto">
+            <strong>Datos abiertos</strong>
+            <span class="secundario">Todos los reportes en CSV, GeoJSON y una API sin clave.</span>
+          </span>
+          <PhCaretRight :size="18" aria-hidden="true" />
+        </NuxtLink>
+      </nav>
+
       <p>
         Un aviso de ruta dura 3 horas. Cada vez que alguien confirma que sigue igual, dura 3 horas más. Si varios avisan que ya
         está libre, se cierra. Cuando un tramo no tiene avisos, quiere decir que nadie reportó nada reciente, no que se pueda pasar.
@@ -27,8 +59,8 @@ const emit = defineEmits<{ actualizar: [] }>()
           de Guido Boselli (licencia MIT).
         </p>
         <p>
-          Límites de distritos, barrios y localidades: INE, Censo 2022. Mapa: © OpenStreetMap y CARTO.
-          Datos de los reportes: CC BY 4.0, para descargar en <NuxtLink to="/datos">datos abiertos</NuxtLink>. Código: MIT.
+          Límites de distritos, barrios y localidades: INE, Censo 2022. Mapa: © OpenStreetMap.
+          Datos de los reportes: CC BY 4.0. Código: MIT.
         </p>
       </div>
     </div>
@@ -43,6 +75,38 @@ const emit = defineEmits<{ actualizar: [] }>()
 }
 .acerca p {
   margin: 0;
+}
+.enlaces {
+  display: grid;
+  gap: 6px;
+  margin: 4px 0;
+}
+.enlace-fila {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 14px;
+  min-height: 64px;
+  padding: 10px 14px 10px 16px;
+  border-radius: var(--radio);
+  background: var(--fondo-2);
+  color: var(--tinta);
+  text-decoration: none;
+  transition: background-color var(--t-corta) var(--ease);
+}
+.enlace-fila:hover {
+  background: var(--fondo-3);
+}
+.enlace-fila > svg:first-child {
+  color: var(--verde);
+}
+.enlace-texto {
+  display: grid;
+  gap: 2px;
+  line-height: 1.3;
+}
+.enlace-texto .secundario {
+  font-size: 14px;
 }
 .creditos {
   display: grid;

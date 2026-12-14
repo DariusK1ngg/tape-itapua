@@ -26,6 +26,7 @@ const tipoVisible = (nombre: string, tipo: TipoTelefono) => tipo === 'salud' && 
       <span class="llamar-num cartel">911</span>
       <span class="llamar-texto">{{ EMERGENCIA_NACIONAL[0]!.detalle }}</span>
     </a>
+    <slot />
     <div v-for="t in locales" :key="t.nombre + t.numero" class="llamar-fila">
       <a :href="telHref(t.numero)" class="llamar">
         <PhPhoneCall :size="22" aria-hidden="true" />

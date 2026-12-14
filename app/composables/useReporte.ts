@@ -9,7 +9,7 @@ export function useReporte() {
   const lugar = useState<Lugar | null>('reporte:lugar', () => null)
   const eligiendoEnMapa = useState('reporte:eligiendo', () => false)
   const abierto = useState('reporte:abierto', () => false)
-  const tipo = useState<'hogar' | 'ruta' | 'ayuda'>('reporte:tipo', () => 'hogar')
+  const tipo = useState<'hogar' | 'ruta' | 'ayuda'>('reporte:tipo', () => 'ruta')
   const errorGps = useState<string | null>('reporte:errorGps', () => null)
   const buscandoGps = useState('reporte:buscandoGps', () => false)
 

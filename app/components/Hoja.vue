@@ -119,22 +119,22 @@ function enfocarHoja(e: Event) {
 
 .velo-enter-active,
 .velo-leave-active {
-  transition: opacity var(--t-media) var(--ease);
+  transition: opacity var(--t-corta) var(--ease);
 }
 .velo-enter-from,
 .velo-leave-to {
   opacity: 0;
 }
+/* Entra rápido y frena al final: se ve en movimiento desde el primer cuadro */
 .hoja-enter-active {
-  transition: transform var(--t-larga) cubic-bezier(0.32, 1.25, 0.4, 1), opacity var(--t-corta) var(--ease);
+  transition: transform 260ms var(--ease);
 }
 .hoja-leave-active {
-  transition: transform var(--t-media) var(--ease), opacity var(--t-media) var(--ease);
+  transition: transform var(--t-corta) cubic-bezier(0.4, 0, 1, 1), opacity var(--t-corta) var(--ease);
 }
 .hoja-enter-from,
 .hoja-leave-to {
   transform: translateY(100%);
-  opacity: 0.6;
 }
 
 @media (min-width: 900px) {
@@ -157,9 +157,12 @@ function enfocarHoja(e: Event) {
   .velo {
     background: rgb(19 36 26 / 0.12);
   }
+  .hoja-enter-active {
+    transition: transform var(--t-corta) var(--ease), opacity var(--t-corta) var(--ease);
+  }
   .hoja-enter-from,
   .hoja-leave-to {
-    transform: translateX(-24px);
+    transform: translateX(-16px);
     opacity: 0;
   }
 }

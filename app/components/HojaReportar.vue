@@ -15,17 +15,17 @@ const ayudaTexto = computed({ get: () => ayuda.value as string, set: (v) => (ayu
       class="reportar-pestanas"
       etiqueta="Qué querés hacer"
       :opciones="[
-        { valor: 'hogar', texto: 'Mi casa' },
         { valor: 'ruta', texto: 'Camino' },
+        { valor: 'hogar', texto: 'Mi casa' },
         { valor: 'ayuda', texto: 'Ayudar' },
       ]"
     >
+      <TabsContent value="ruta" class="reportar-contenido">
+        <FormRuta @mapa="emit('mapa')" @listo="(u) => { abierto = false; if (u) emit('unido') }" />
+      </TabsContent>
       <TabsContent value="hogar" class="reportar-contenido">
         <ActualizarRapido />
         <FormHogar @mapa="emit('mapa')" @listo="abierto = false" />
-      </TabsContent>
-      <TabsContent value="ruta" class="reportar-contenido">
-        <FormRuta @mapa="emit('mapa')" @listo="(u) => { abierto = false; if (u) emit('unido') }" />
       </TabsContent>
       <TabsContent value="ayuda" class="reportar-contenido">
         <Opciones
