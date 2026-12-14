@@ -24,7 +24,7 @@ function elegir(d: Distrito | null) {
 </script>
 
 <template>
-  <Hoja v-model:abierto="abierto" titulo="Ir a un distrito">
+  <Hoja v-model:abierto="abierto" titulo="Ir a un distrito" fija>
     <label class="buscar">
       <PhMagnifyingGlass :size="22" aria-hidden="true" />
       <span class="solo-lector">Buscar distrito</span>

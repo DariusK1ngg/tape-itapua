@@ -3,7 +3,38 @@ import { DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPor
 import { PhX } from '@phosphor-icons/vue'
 
 const abierto = defineModel<boolean>('abierto', { required: true })
-defineProps<{ titulo: string; tituloOculto?: boolean; descripcion?: string; ancha?: boolean }>()
+defineProps<{ titulo: string; tituloOculto?: boolean; descripcion?: string; ancha?: boolean; fija?: boolean }>()
+
+// Con el teclado abierto la hoja se apoya encima de él y no debajo (iPhone no achica la página al abrir el teclado)
+function ajustarAlTeclado() {
+  const vv = window.visualViewport
+  if (!vv) return
+  const raiz = document.documentElement.style
+  raiz.setProperty('--teclado', `${Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop))}px`)
+  raiz.setProperty('--alto-visible', `${Math.round(vv.height)}px`)
+}
+watch(abierto, (a) => {
+  const vv = window.visualViewport
+  if (!vv) return
+  if (a) {
+    ajustarAlTeclado()
+    vv.addEventListener('resize', ajustarAlTeclado)
+    vv.addEventListener('scroll', ajustarAlTeclado)
+  } else {
+    vv.removeEventListener('resize', ajustarAlTeclado)
+    vv.removeEventListener('scroll', ajustarAlTeclado)
+  }
+})
+onBeforeUnmount(() => {
+  window.visualViewport?.removeEventListener('resize', ajustarAlTeclado)
+  window.visualViewport?.removeEventListener('scroll', ajustarAlTeclado)
+})
+// Al escribir, el campo queda a la vista aunque el teclado haya tapado parte de la hoja
+function alEnfocar(e: FocusEvent) {
+  const el = e.target as HTMLElement
+  if (!el.matches('input, textarea')) return
+  setTimeout(() => el.scrollIntoView({ block: 'center', behavior: 'smooth' }), 300)
+}
 
 // El foco va a la hoja (no al botón de cerrar): con teclado se sigue con Tab, y al tocar no aparece el aro
 function enfocarHoja(e: Event) {
@@ -19,7 +50,7 @@ function enfocarHoja(e: Event) {
         <DialogOverlay class="velo" />
       </Transition>
       <Transition name="hoja" appear>
-        <DialogContent class="hoja" :class="{ ancha }" @open-auto-focus="enfocarHoja">
+        <DialogContent class="hoja" :class="{ ancha, fija }" @open-auto-focus="enfocarHoja" @focusin="alEnfocar">
           <div class="manija" aria-hidden="true" />
           <div class="hoja-cabeza" :class="{ oculta: tituloOculto }">
             <DialogTitle :class="tituloOculto ? 'solo-lector' : 'hoja-titulo'">{{ titulo }}</DialogTitle>
@@ -52,8 +83,8 @@ function enfocarHoja(e: Event) {
   z-index: 1001;
   left: 0;
   right: 0;
-  bottom: 0;
-  max-height: min(88dvh, 820px);
+  bottom: var(--teclado, 0px);
+  max-height: min(calc(var(--alto-visible, 100dvh) * 0.88), 820px);
   display: flex;
   flex-direction: column;
   background: var(--superficie);
@@ -63,6 +94,10 @@ function enfocarHoja(e: Event) {
 }
 .hoja:focus {
   outline: none;
+}
+/* Alto fijo: la hoja no se achica mientras se filtra la lista */
+.hoja.fija {
+  height: min(calc(var(--alto-visible, 100dvh) * 0.88), 820px);
 }
 .manija {
   width: 44px;
@@ -150,6 +185,9 @@ function enfocarHoja(e: Event) {
   }
   .hoja.ancha {
     width: 480px;
+  }
+  .hoja.fija {
+    height: auto;
   }
   .manija {
     display: none;

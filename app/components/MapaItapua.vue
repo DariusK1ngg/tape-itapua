@@ -322,8 +322,9 @@ function irA(lat: number, lng: number, zoom = 14) {
 }
 
 // Vuela a un punto y lo deja en la parte del mapa que no tapa la hoja abierta: a su derecha en pantallas anchas, arriba en el celular
-function irAVisible(lat: number, lng: number, zoom = 16) {
+function irAVisible(lat: number, lng: number, zoom = 16, rutaId?: number) {
   if (!mapa) return
+  if (rutaId) abrirGrupoAlLlegar(rutaId)
   const W = innerWidth
   const H = innerHeight
   const hoja = document.querySelector<HTMLElement>('.hoja[data-state="open"]')
@@ -336,6 +337,16 @@ function irAVisible(lat: number, lng: number, zoom = 16) {
   else if (hoja) y = (techo + Math.max(techo + 80, H - hoja.offsetHeight)) / 2
   const c = mapa.project([lat, lng], zoom).subtract([x - W / 2, y - H / 2])
   mapa.flyTo(mapa.unproject(c, zoom), zoom, { duration: reducir() ? 0 : 0.6 })
+}
+
+// Si la marca del aviso quedó dentro de un grupo, se abre en abanico como al tocarlo
+function abrirGrupoAlLlegar(rutaId: number) {
+  const m = memorias.ruta.get(rutaId)?.m
+  if (!m) return
+  mapa.once('moveend', () => setTimeout(() => {
+    const padre = racimo.getVisibleParent(m)
+    if (padre && padre !== m && 'spiderfy' in padre) (padre as Leaflet.MarkerCluster).spiderfy()
+  }, 350))
 }
 
 // Vuela a la ciudad cabecera, que siempre está dentro del distrito

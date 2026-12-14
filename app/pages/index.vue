@@ -12,7 +12,7 @@ const ahora = useAhora()
 
 const mapa = ref<{
   irA: (lat: number, lng: number, zoom?: number) => void
-  irAVisible: (lat: number, lng: number, zoom?: number) => void
+  irAVisible: (lat: number, lng: number, zoom?: number, rutaId?: number) => void
   irADistrito: (d: Distrito) => void
   verItapua: () => void
   centro: () => { lat: number; lng: number }
@@ -83,7 +83,7 @@ async function irARuta(id: number) {
   const r = rutas.value.find((x) => x.id === id)
   abrirRuta(id)
   await nextTick()
-  if (r) mapa.value?.irAVisible(r.lat, r.lng, 16)
+  if (r) mapa.value?.irAVisible(r.lat, r.lng, 16, r.id)
 }
 function abrirRuta(id: number) {
   verRiesgo.value = false
