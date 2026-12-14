@@ -79,10 +79,11 @@ const conteoPorDistrito = computed(() => {
 const ultimoTramo = computed(() => rutasDistrito.value.reduce<string | null>((m, r) => (!m || r.actualizado > m ? r.actualizado : m), null))
 const horaDatos = computed(() => (descargado.value ? haceTexto(descargado.value, ahora.value) : null))
 
-function irARuta(id: number) {
+async function irARuta(id: number) {
   const r = rutas.value.find((x) => x.id === id)
-  if (r) mapa.value?.irAVisible(r.lat, r.lng, 16)
   abrirRuta(id)
+  await nextTick()
+  if (r) mapa.value?.irAVisible(r.lat, r.lng, 16)
 }
 function abrirRuta(id: number) {
   verRiesgo.value = false

@@ -321,13 +321,21 @@ function irA(lat: number, lng: number, zoom = 14) {
   mapa?.flyTo([lat, lng], zoom, { duration: reducir() ? 0 : 0.6 })
 }
 
-// Vuela a un punto y lo deja en la parte del mapa que no tapa la hoja abierta (a la derecha en pantallas anchas, arriba en el celular)
+// Vuela a un punto y lo deja en la parte del mapa que no tapa la hoja abierta: a su derecha en pantallas anchas, arriba en el celular
 function irAVisible(lat: number, lng: number, zoom = 16) {
   if (!mapa) return
-  const ancho = innerWidth >= 900
-  const p = mapa.project([lat, lng], zoom)
-  const corrido = ancho ? p.subtract([Math.min(250, innerWidth / 4), 0]) : p.add([0, innerHeight * 0.22])
-  mapa.flyTo(mapa.unproject(corrido, zoom), zoom, { duration: reducir() ? 0 : 0.6 })
+  const W = innerWidth
+  const H = innerHeight
+  const hoja = document.querySelector<HTMLElement>('.hoja[data-state="open"]')
+  const barra = document.querySelector<HTMLElement>('.arriba')
+  const techo = barra ? barra.offsetTop + barra.offsetHeight : 0
+  let x = W / 2
+  let y = H / 2
+  // offset* no cambia con la animación de entrada, así se mide dónde va a quedar la hoja
+  if (hoja && W >= 900) x = (hoja.offsetLeft + hoja.offsetWidth + W) / 2
+  else if (hoja) y = (techo + Math.max(techo + 80, H - hoja.offsetHeight)) / 2
+  const c = mapa.project([lat, lng], zoom).subtract([x - W / 2, y - H / 2])
+  mapa.flyTo(mapa.unproject(c, zoom), zoom, { duration: reducir() ? 0 : 0.6 })
 }
 
 // Vuela a la ciudad cabecera, que siempre está dentro del distrito
