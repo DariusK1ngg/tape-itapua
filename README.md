@@ -155,8 +155,9 @@ select id, 'moderador' from auth.users where email = 'correo@ejemplo.com';
 ```
 
 3. La primera vez, esa persona abre la invitación que le llegó o entra a https://tape-itapua.vercel.app/panel, escribe su correo y toca **Mandarme un enlace por correo**.
-4. Ya adentro del panel, arriba de **Para revisar**, le aparece un recuadro para poner una contraseña (mínimo 10 caracteres). A partir de ahí entra directo con correo y contraseña, sin depender del límite de envíos de correo de Supabase.
-5. Si alguien se olvida la contraseña, usa **Mandarme un enlace por correo** para volver a entrar y cargar una nueva. También se puede cambiar en cualquier momento desde **Cambiar contraseña** dentro del panel.
+4. Ya adentro del panel, arriba de **Para revisar**, le aparece un recuadro para poner una contraseña (entre 8 y 30 caracteres, al menos 1 mayúscula, 2 minúsculas, 1 número y 1 símbolo de `. - _ $ % # + ! * ? =`, sin espacios, Ñ ni acentos). A partir de ahí entra directo con correo y contraseña, sin depender del límite de envíos de correo de Supabase.
+5. Si el correo de Supabase está al límite, se puede cargar una contraseña temporal por SQL en `auth.users` marcando `debe_cambiar_clave: true` en `raw_user_meta_data`: al entrar con esa clave, el panel obliga a cambiarla antes de mostrar nada.
+6. Si alguien se olvida la contraseña, usa **Mandarme un enlace por correo** para volver a entrar y cargar una nueva. También se puede cambiar en cualquier momento desde **Cambiar contraseña** dentro del panel.
 
 Para sacarlo: `delete from roles where usuario_id = '...'`. Cada acción del panel queda en `registro_moderacion`.
 

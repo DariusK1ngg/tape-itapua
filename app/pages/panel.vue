@@ -5,7 +5,7 @@ import {
 import { haceTexto } from '#shared/reglas'
 import { NOMBRE_TIPO_AYUDA, NOMBRE_TIPO_OFICIAL, NOMBRE_TIPO_RUTA, NOMBRE_TIPO_VEHICULO } from '#shared/tipos'
 import { FUENTES_OFICIALES, TIPOS_OFICIAL, type TipoAyuda, type TipoOficial, type TipoRuta, type TipoVehiculo } from '#shared/constantes'
-import { mensajeErrorClave, mensajeErrorEnlace, mensajeErrorIngreso, validarClaveNueva } from '~/utils/auth'
+import { mensajeErrorClave, mensajeErrorEnlace, mensajeErrorIngreso, reglasClave, validarClaveNueva } from '~/utils/auth'
 import { DISTRITOS } from '~/utils/distritos'
 import { ICONO_OFICIAL, ICONO_RUTA } from '~/utils/iconos'
 
@@ -32,7 +32,7 @@ interface FotoMod {
 type Objeto = 'vehiculo' | 'ruta' | 'ayuda' | 'riesgo' | 'oficial' | 'foto'
 type Seccion = 'revisar' | 'publicar' | 'mapa' | 'registro'
 
-const { sesion, conClave, cargar, pedirEnlace, entrarConClave, ponerClave, api, salir } = useSesion()
+const { sesion, conClave, debeCambiarClave, cargar, revisarClaveObligatoria, pedirEnlace, entrarConClave, ponerClave, api, salir } = useSesion()
 const ahora = useAhora()
 const yo = ref<{ email: string; rol: string } | null>(null)
 const cola = ref<Cola | null>(null)
@@ -94,6 +94,10 @@ async function refrescar() {
   cargando.value = true
   try {
     yo.value = await api('/api/mod/yo')
+    if (await revisarClaveObligatoria()) {
+      cola.value = null
+      return
+    }
     cola.value = await api<Cola>('/api/mod/cola')
     ocultos.clear()
     resueltos.clear()
@@ -156,6 +160,7 @@ const verClaveNueva = ref(false)
 const guardandoClave = ref(false)
 const errorClave = ref<string | null>(null)
 const inputClaveNueva = ref<HTMLInputElement | null>(null)
+const estadoReglas = computed(() => reglasClave(nuevaClave.value))
 const mostrarRecuadroClave = computed(() => editandoClave.value || (!conClave.value && seccion.value === 'revisar'))
 
 function abrirCambioClave() {
@@ -186,6 +191,7 @@ async function guardarClave() {
   }
   guardandoClave.value = true
   const yaTenia = conClave.value
+  const eraObligatoria = debeCambiarClave.value
   try {
     const r = await ponerClave(nuevaClave.value)
     if (!r.ok) {
@@ -193,7 +199,8 @@ async function guardarClave() {
       return
     }
     cerrarCambioClave()
-    avisar(yaTenia ? 'Contraseña actualizada.' : 'Contraseña guardada. La próxima vez entrás directo.')
+    if (eraObligatoria) await refrescar()
+    avisar(yaTenia || eraObligatoria ? 'Contraseña actualizada.' : 'Contraseña guardada. La próxima vez entrás directo.')
   } finally {
     guardandoClave.value = false
   }
@@ -324,7 +331,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="panel" :class="{ 'panel-fuera': !yo }">
+  <div class="panel" :class="{ 'panel-fuera': !yo || debeCambiarClave }">
     <!-- Sin sesión: una tarjeta sola en el medio -->
     <main v-if="!yo" class="panel-entrar">
       <div class="panel-entrar-tarjeta">
@@ -374,6 +381,67 @@ onMounted(async () => {
           <p>Listo. Abrí el correo en este mismo equipo y tocá el enlace. Si no llega en unos minutos, mirá en spam.</p>
           <button type="button" class="btn btn-suave" @click="enlaceEnviado = false; error = null">Volver al ingreso</button>
         </template>
+      </div>
+    </main>
+
+    <!-- Cambio obligatorio: bloquea el panel hasta actualizar la clave temporal -->
+    <main v-else-if="debeCambiarClave" class="panel-entrar">
+      <div class="panel-entrar-tarjeta">
+        <NuxtLink to="/" class="marca publica-marca">
+          <span class="cartel marca-tape">Tape</span>
+          <span class="marca-lugar">Moderación</span>
+        </NuxtLink>
+        <h1 class="panel-entrar-titulo">Actualizá tu contraseña</h1>
+        <p class="secundario">Entraste con una clave temporal. Elegí una nueva para entrar al panel.</p>
+        <p v-if="errorClave" class="aviso-error" role="alert">{{ errorClave }}</p>
+        <form class="form panel-entrar-form" novalidate @submit.prevent="guardarClave">
+          <input type="email" :value="yo.email" autocomplete="username" class="solo-lector" tabindex="-1" aria-hidden="true">
+          <div class="grupo">
+            <label class="etiqueta" for="clave-obligatoria">Nueva contraseña</label>
+            <div class="campo-clave con-ojo">
+              <input
+                id="clave-obligatoria"
+                v-model="nuevaClave"
+                class="campo"
+                :type="verClaveNueva ? 'text' : 'password'"
+                minlength="8"
+                maxlength="30"
+                required
+                autocomplete="new-password"
+                placeholder="Entre 8 y 30 caracteres"
+              >
+              <button
+                type="button"
+                class="campo-clave-ver"
+                :aria-label="verClaveNueva ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+                :aria-pressed="verClaveNueva"
+                @click="verClaveNueva = !verClaveNueva"
+              >
+                <component :is="verClaveNueva ? PhEyeSlash : PhEye" :size="20" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+          <div class="grupo">
+            <label class="etiqueta" for="clave-obligatoria-rep">Repetir contraseña</label>
+            <input
+              id="clave-obligatoria-rep"
+              v-model="repetirClave"
+              class="campo"
+              :type="verClaveNueva ? 'text' : 'password'"
+              minlength="8"
+              maxlength="30"
+              required
+              autocomplete="new-password"
+            >
+          </div>
+          <ul class="reglas-clave" aria-label="Reglas de la contraseña">
+            <li v-for="r in estadoReglas" :key="r.id" :class="{ cumple: r.cumple }">{{ r.texto }}</li>
+          </ul>
+          <button type="submit" class="btn btn-tinta" :disabled="guardandoClave">
+            {{ guardandoClave ? 'Guardando…' : 'Guardar contraseña' }}
+          </button>
+        </form>
+        <button type="button" class="btn btn-suave" :disabled="guardandoClave" @click="cerrarSesion">Salir</button>
       </div>
     </main>
 
@@ -460,10 +528,11 @@ onMounted(async () => {
                         v-model="nuevaClave"
                         class="campo"
                         :type="verClaveNueva ? 'text' : 'password'"
-                        minlength="10"
+                        minlength="8"
+                        maxlength="30"
                         required
                         autocomplete="new-password"
-                        placeholder="Mínimo 10 caracteres"
+                        placeholder="Entre 8 y 30 caracteres"
                       >
                       <button
                         type="button"
@@ -483,12 +552,16 @@ onMounted(async () => {
                       v-model="repetirClave"
                       class="campo"
                       :type="verClaveNueva ? 'text' : 'password'"
-                      minlength="10"
+                      minlength="8"
+                      maxlength="30"
                       required
                       autocomplete="new-password"
                     >
                   </div>
                 </div>
+                <ul class="reglas-clave" aria-label="Reglas de la contraseña">
+                  <li v-for="r in estadoReglas" :key="r.id" :class="{ cumple: r.cumple }">{{ r.texto }}</li>
+                </ul>
                 <div class="panel-clave-acciones">
                   <button type="submit" class="btn btn-tinta" :disabled="guardandoClave">
                     {{ guardandoClave ? 'Guardando…' : 'Guardar contraseña' }}
@@ -764,6 +837,43 @@ onMounted(async () => {
 }
 .panel-entrar-tarjeta p {
   margin: 0;
+}
+.panel-entrar-titulo {
+  margin: 0;
+  font-size: 22px;
+  line-height: 1.25;
+}
+.reglas-clave {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+  color: var(--tinta-suave);
+}
+.reglas-clave li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  transition: color var(--t-corta) var(--ease);
+}
+.reglas-clave li::before {
+  content: '';
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-top: 6px;
+  border-radius: 50%;
+  background: var(--fondo-3);
+  transition: background-color var(--t-corta) var(--ease);
+}
+.reglas-clave li.cumple {
+  color: var(--verde);
+  font-weight: 600;
+}
+.reglas-clave li.cumple::before {
+  background: var(--verde);
 }
 .panel-entrar-form {
   gap: 18px;
@@ -1138,6 +1248,10 @@ onMounted(async () => {
 @media (min-width: 700px) {
   .panel-dos {
     grid-template-columns: 1fr 1fr;
+  }
+  .panel-clave .reglas-clave {
+    grid-template-columns: 1fr 1fr;
+    gap: 6px 24px;
   }
   .panel-fila {
     grid-template-columns: auto minmax(0, 1fr) auto;

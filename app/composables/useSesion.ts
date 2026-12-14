@@ -13,10 +13,15 @@ export type ResultadoAuth = { ok: true } | { ok: false; error_code: string | nul
 const CLAVE = 'tape:sesion'
 const CON_CLAVE = 'tape:conClave'
 
+interface UsuarioAuth {
+  user_metadata?: { debe_cambiar_clave?: boolean }
+}
+
 export function useSesion() {
   const cfg = useRuntimeConfig().public
   const sesion = useState<Sesion | null>('sesion', () => null)
   const conClave = useState<boolean>('sesion-con-clave', () => false)
+  const debeCambiarClave = useState<boolean>('sesion-debe-cambiar-clave', () => false)
   const cabeceras = { apikey: cfg.supabaseAnonKey, 'Content-Type': 'application/json' }
 
   function guardar(s: Sesion | null) {
@@ -65,7 +70,7 @@ export function useSesion() {
 
   async function entrarConClave(email: string, clave: string): Promise<ResultadoAuth> {
     try {
-      const r = await $fetch<{ access_token: string; refresh_token: string; expires_in: number }>(
+      const r = await $fetch<{ access_token: string; refresh_token: string; expires_in: number; user?: UsuarioAuth }>(
         `${cfg.supabaseUrl}/auth/v1/token?grant_type=password`,
         {
           method: 'POST',
@@ -74,10 +79,28 @@ export function useSesion() {
         },
       )
       guardar({ access_token: r.access_token, refresh_token: r.refresh_token, expires_at: Date.now() / 1000 + r.expires_in })
-      marcarConClave(true)
+      const obligatoria = Boolean(r.user?.user_metadata?.debe_cambiar_clave)
+      debeCambiarClave.value = obligatoria
+      marcarConClave(!obligatoria)
       return { ok: true }
     } catch (e) {
       return { ok: false, error_code: codigoErrorAuth(e) }
+    }
+  }
+
+  async function revisarClaveObligatoria(): Promise<boolean> {
+    const t = await token()
+    if (!t) return false
+    try {
+      const u = await $fetch<UsuarioAuth>(`${cfg.supabaseUrl}/auth/v1/user`, {
+        headers: { apikey: cfg.supabaseAnonKey, Authorization: `Bearer ${t}` },
+      })
+      const obligatoria = Boolean(u?.user_metadata?.debe_cambiar_clave)
+      debeCambiarClave.value = obligatoria
+      if (obligatoria) marcarConClave(false)
+      return obligatoria
+    } catch {
+      return debeCambiarClave.value
     }
   }
 
@@ -105,8 +128,9 @@ export function useSesion() {
       await $fetch(`${cfg.supabaseUrl}/auth/v1/user`, {
         method: 'PUT',
         headers: { ...cabeceras, Authorization: `Bearer ${t}` },
-        body: { password: clave },
+        body: { password: clave, data: { debe_cambiar_clave: false } },
       })
+      debeCambiarClave.value = false
       marcarConClave(true)
       return { ok: true }
     } catch (e) {
@@ -123,9 +147,10 @@ export function useSesion() {
   async function salir() {
     const t = sesion.value?.access_token
     guardar(null)
+    debeCambiarClave.value = false
     marcarConClave(false)
     if (t) await $fetch(`${cfg.supabaseUrl}/auth/v1/logout`, { method: 'POST', headers: { ...cabeceras, Authorization: `Bearer ${t}` } }).catch(() => {})
   }
 
-  return { sesion, conClave, cargar, pedirEnlace, entrarConClave, ponerClave, api, salir }
+  return { sesion, conClave, debeCambiarClave, cargar, revisarClaveObligatoria, pedirEnlace, entrarConClave, ponerClave, api, salir }
 }
