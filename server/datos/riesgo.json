@@ -1,0 +1,68 @@
+[
+  {
+    "id": 1,
+    "nombre": "Arroyo Porã · PY06",
+    "detalle": "Cerca del km 12,5, en el acceso al Hospital General de Itapúa (barrio Sarita). El arroyo pasa sobre la ruta con lluvias fuertes.",
+    "lat": -27.28939,
+    "lng": -55.82316,
+    "distritoId": "0701",
+    "ruta": "PY06",
+    "fuente": "INE 2022: tramo de la PY06 dentro de la localidad Arroyo Pora. ABC Color y Última Hora (desbordes 2019 y 2026).",
+    "aVerificar": true
+  },
+  {
+    "id": 2,
+    "nombre": "Arroyo Ytororó · PY06",
+    "detalle": "Tramo de la PY06 frente al barrio Ytororó, límite entre Encarnación, Cambyretá y Capitán Miranda.",
+    "lat": -27.25877,
+    "lng": -55.81711,
+    "distritoId": "0701",
+    "ruta": "PY06",
+    "fuente": "INE 2022: punto de la PY06 más cercano al barrio Ytororó (Capitán Miranda).",
+    "aVerificar": true
+  },
+  {
+    "id": 3,
+    "nombre": "Barrio Florida · Cambyretá",
+    "detalle": "Calles que se anegan con cada tormenta fuerte.",
+    "lat": -27.26601,
+    "lng": -55.812,
+    "distritoId": "0703",
+    "ruta": null,
+    "fuente": "INE 2022: centro del barrio Florida (Cambyretá).",
+    "aVerificar": true
+  },
+  {
+    "id": 4,
+    "nombre": "Arroyo Kuruñai · PY01",
+    "detalle": "Entre General Delgado y Coronel Bogado. Con lluvias intensas el arroyo rebalsa y complica el cruce.",
+    "lat": -27.0842,
+    "lng": -56.47502,
+    "distritoId": "0708",
+    "ruta": "PY01",
+    "fuente": "INE 2022: cruce de la PY01 con el límite Coronel Bogado / General Delgado. Última Hora (julio 2026).",
+    "aVerificar": true
+  },
+  {
+    "id": 5,
+    "nombre": "Camino a Atinguy · San Cosme y Damián",
+    "detalle": "Con la crecida del Paraná y las lluvias, los caminos de Atinguy quedan intransitables.",
+    "lat": -27.24824,
+    "lng": -56.66318,
+    "distritoId": "0719",
+    "ruta": null,
+    "fuente": "INE 2022: centro de la localidad Atinguy. Última Hora (julio 2026).",
+    "aVerificar": true
+  },
+  {
+    "id": 6,
+    "nombre": "Puente sobre el Capiibary · PY06",
+    "detalle": "Límite entre Trinidad y Hohenau. El agua del lago San Benito llegó al puente en temporales anteriores.",
+    "lat": -27.11392,
+    "lng": -55.6818,
+    "distritoId": "0714",
+    "ruta": "PY06",
+    "fuente": "INE 2022: cruce de la PY06 con el límite Trinidad / Hohenau. ABC Color (temporal en Colonias Unidas).",
+    "aVerificar": true
+  }
+]

@@ -1,0 +1,39 @@
+{
+  "name": "tape-itapua",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "dev": "nuxt dev",
+    "build": "nuxt build",
+    "preview": "nuxt preview",
+    "postinstall": "nuxt prepare",
+    "typecheck": "nuxt typecheck",
+    "test": "vitest run",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "node --env-file=.env.local scripts/migrar.mjs",
+    "db:seed": "node --env-file=.env.local scripts/seed.mjs",
+    "geo": "node scripts/geo.mjs"
+  },
+  "dependencies": {
+    "@phosphor-icons/vue": "^2.2.1",
+    "@supabase/realtime-js": "^2.120.0",
+    "drizzle-orm": "^0.45.4",
+    "idb-keyval": "^6.3.0",
+    "leaflet": "^1.9.4",
+    "motion-v": "^2.14.1",
+    "nuxt": "^4.7.1",
+    "postgres": "^3.4.11",
+    "reka-ui": "^2.12.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/leaflet": "^1.9.23",
+    "@vite-pwa/nuxt": "^2.0.5",
+    "drizzle-kit": "^0.31.11",
+    "mapshaper": "^0.8.23",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2",
+    "vue-tsc": "^3.4.1"
+  }
+}

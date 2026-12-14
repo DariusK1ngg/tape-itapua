@@ -1,0 +1,214 @@
+@font-face {
+  font-family: 'Switzer';
+  src: url('/fonts/switzer-400.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Switzer';
+  src: url('/fonts/switzer-600.woff2') format('woff2');
+  font-weight: 600;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Tanker';
+  src: url('/fonts/tanker-400.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+}
+
+:root {
+  --arcilla: #efe9df;
+  --arcilla-honda: #e3dacb;
+  --arcilla-marcada: #d6cab6;
+  --tinta: #16201e;
+  --tinta-suave: #5b6461;
+  --tierra: #a8441e;
+  --blanco: #ffffff;
+
+  --vial: #f2b200;
+  --vial-negro: #111111;
+  --sem-rojo: #c62d2d;
+  --sem-amarillo: #d99a00;
+  --sem-verde: #3f8a3a;
+  --sem-gris: #8c918f;
+
+  --radio: 14px;
+  --sombra: 0 6px 24px rgb(22 32 30 / 0.14), 0 1px 3px rgb(22 32 30 / 0.12);
+  --sombra-baja: 0 2px 8px rgb(22 32 30 / 0.12);
+
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --t-corta: 180ms;
+  --t-media: 260ms;
+  --t-larga: 340ms;
+
+  --fuente: 'Switzer', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --fuente-cartel: 'Tanker', 'Switzer', ui-sans-serif, sans-serif;
+
+  --abajo: env(safe-area-inset-bottom, 0px);
+  --arriba: env(safe-area-inset-top, 0px);
+
+  color-scheme: light;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#__nuxt {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  font-family: var(--fuente);
+  font-size: 16px;
+  line-height: 1.45;
+  color: var(--tinta);
+  background: var(--arcilla);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+  border: 0;
+  background: none;
+  padding: 0;
+}
+
+:focus-visible {
+  outline: 3px solid var(--tierra);
+  outline-offset: 2px;
+}
+
+.solo-lector {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.cartel {
+  font-family: var(--fuente-cartel);
+  font-weight: 400;
+  letter-spacing: 0.01em;
+  line-height: 0.95;
+}
+
+.secundario {
+  color: var(--tinta-suave);
+}
+
+/* Botones */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 0 22px;
+  border-radius: var(--radio);
+  font-weight: 600;
+  font-size: 17px;
+  transition: background-color var(--t-corta) var(--ease), opacity var(--t-corta) var(--ease), transform 120ms var(--ease);
+  user-select: none;
+}
+.btn:active {
+  transform: scale(0.97);
+}
+.btn-tinta {
+  background: var(--tinta);
+  color: var(--arcilla);
+}
+.btn-tinta:hover {
+  background: #26322f;
+}
+.btn-vial {
+  background: var(--vial);
+  color: var(--vial-negro);
+}
+.btn-vial:hover {
+  background: #e3a700;
+}
+.btn-suave {
+  background: var(--arcilla-honda);
+  color: var(--tinta);
+}
+.btn-suave:hover {
+  background: var(--arcilla-marcada);
+}
+.btn[disabled] {
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+/* Campos */
+.campo {
+  width: 100%;
+  min-height: 52px;
+  padding: 14px 16px;
+  border: 0;
+  border-radius: var(--radio);
+  background: var(--arcilla-honda);
+  resize: none;
+}
+.campo::placeholder {
+  color: var(--tinta-suave);
+}
+.campo:focus-visible {
+  outline-offset: 0;
+}
+
+.trampa {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+/* Leaflet */
+.leaflet-container {
+  font-family: var(--fuente);
+  background: #e8e2d6;
+}
+.leaflet-control-attribution {
+  font-size: 10px;
+  background: rgb(239 233 223 / 0.85) !important;
+  border-radius: 8px 0 0 0;
+}
+.leaflet-control-attribution a {
+  color: var(--tinta);
+}
+.leaflet-div-icon {
+  background: none;
+  border: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -1,0 +1,471 @@
+<script setup lang="ts">
+import { PhCaretDown, PhCrosshair, PhInfo, PhPhoneCall, PhPlus, PhWifiSlash } from '@phosphor-icons/vue'
+import { haceTexto } from '#shared/reglas'
+import type { RiesgoPublico } from '#shared/tipos'
+import { ENCARNACION, distritoEn, type Distrito } from '~/utils/distritos'
+
+const { estado, descargado, conexion, iniciar: iniciarEstado, traer } = useEstado()
+const { pendientes, iniciar: iniciarEnvios } = useEnvios()
+const { lugar, eligiendoEnMapa, abierto: reportarAbierto, tipo: tipoReporte, pedirGps } = useReporte()
+const ahora = useAhora()
+
+const mapa = ref<{
+  irA: (lat: number, lng: number, zoom?: number) => void
+  irADistrito: (d: Distrito) => void
+  centro: () => { lat: number; lng: number }
+  marcarYo: (lat: number, lng: number, precision: number) => void
+}>()
+
+const capa = ref<'todo' | 'rutas' | 'hogares'>('todo')
+const capaTexto = computed({ get: () => capa.value as string, set: (v) => (capa.value = v as typeof capa.value) })
+const distritoActual = ref<Distrito>(ENCARNACION)
+const verDistritos = ref(false)
+const verEmergencia = ref(false)
+const verTramos = ref(false)
+const verAcerca = ref(false)
+const rutaId = ref<number | null>(null)
+const riesgoId = ref<number | null>(null)
+const verRuta = ref(false)
+const verRiesgo = ref(false)
+const aviso = ref<string | null>(null)
+
+const rutas = computed(() => estado.value?.rutas ?? [])
+const rutaElegida = computed(() => rutas.value.find((r) => r.id === rutaId.value) ?? null)
+const riesgoElegido = computed(() => estado.value?.riesgo.find((r) => r.id === riesgoId.value) ?? null)
+const rutasDistrito = computed(() => rutas.value.filter((r) => r.d === distritoActual.value.id))
+const conteoPorDistrito = computed(() => {
+  const c: Record<string, number> = {}
+  for (const r of rutas.value) if (r.d) c[r.d] = (c[r.d] ?? 0) + 1
+  return c
+})
+const ultimoTramo = computed(() => rutasDistrito.value.reduce<string | null>((m, r) => (!m || r.actualizado > m ? r.actualizado : m), null))
+const horaDatos = computed(() => (descargado.value ? haceTexto(descargado.value, ahora.value) : null))
+
+function abrirRuta(id: number) {
+  verRiesgo.value = false
+  verTramos.value = false
+  rutaId.value = id
+  verRuta.value = true
+}
+function abrirRiesgo(id: number) {
+  riesgoId.value = id
+  verRiesgo.value = true
+}
+function alMover(c: { lat: number; lng: number; zoom: number }) {
+  if (c.zoom < 9) return
+  const d = distritoEn(c.lat, c.lng)
+  if (d) distritoActual.value = d
+}
+function irADistrito(d: Distrito) {
+  distritoActual.value = d
+  mapa.value?.irADistrito(d)
+}
+
+function reportar(tipo: 'hogar' | 'ruta' = tipoReporte.value) {
+  tipoReporte.value = tipo
+  reportarAbierto.value = true
+}
+function elegirEnMapa() {
+  reportarAbierto.value = false
+  eligiendoEnMapa.value = true
+  if (lugar.value) mapa.value?.irA(lugar.value.lat, lugar.value.lng, 17)
+}
+function confirmarLugar() {
+  const c = mapa.value?.centro()
+  if (c) lugar.value = { lat: c.lat, lng: c.lng, fuente: 'mapa' }
+  eligiendoEnMapa.value = false
+  reportarAbierto.value = true
+}
+function cancelarLugar() {
+  eligiendoEnMapa.value = false
+  reportarAbierto.value = true
+}
+function avisarEnRiesgo(p: RiesgoPublico) {
+  verRiesgo.value = false
+  lugar.value = { lat: p.lat, lng: p.lng, fuente: 'mapa' }
+  reportar('ruta')
+}
+async function ubicarme() {
+  const l = await pedirGps()
+  if (l) mapa.value?.marcarYo(l.lat, l.lng, l.precision ?? 0)
+  else aviso.value = 'No se pudo leer tu ubicación.'
+}
+function alUnir() {
+  aviso.value = 'Ya había un aviso igual cerca: lo sumamos como confirmación.'
+}
+watch(aviso, (a) => a && setTimeout(() => (aviso.value = null), 4500))
+
+onMounted(async () => {
+  iniciarEstado()
+  iniciarEnvios()
+  try {
+    const p = await navigator.permissions?.query({ name: 'geolocation' })
+    if (p?.state === 'granted') {
+      const l = await pedirGps()
+      if (l) {
+        mapa.value?.marcarYo(l.lat, l.lng, l.precision ?? 0)
+        const d = distritoEn(l.lat, l.lng)
+        if (d) distritoActual.value = d
+      }
+    }
+  } catch {}
+})
+
+useSeoMeta({
+  ogTitle: 'Tape Itapúa',
+  ogDescription: 'Rutas cortadas, puentes y barrios sin luz ni agua en Itapúa, reportado por vecinos.',
+})
+</script>
+
+<template>
+  <main class="pantalla" :class="{ eligiendo: eligiendoEnMapa }">
+    <ClientOnly>
+      <MapaItapua
+        ref="mapa"
+        :estado="estado"
+        :capa="capa"
+        @ruta="abrirRuta"
+        @riesgo="abrirRiesgo"
+        @mueve="alMover"
+      />
+    </ClientOnly>
+
+    <header class="arriba">
+      <div class="barra">
+        <h1 class="marca">
+          <span class="cartel marca-tape">Tape</span>
+          <span class="marca-lugar">Itapúa</span>
+        </h1>
+        <button type="button" class="selector" aria-haspopup="dialog" @click="verDistritos = true">
+          <span class="selector-texto">{{ distritoActual.nombre }}</span>
+          <PhCaretDown :size="18" aria-hidden="true" />
+        </button>
+      </div>
+      <div class="estado-datos" role="status">
+        <template v-if="conexion === 'sin-conexion'">
+          <PhWifiSlash :size="16" aria-hidden="true" />
+          Sin conexión. Datos de {{ horaDatos ?? 'antes' }}
+        </template>
+        <template v-else-if="horaDatos">Datos de {{ horaDatos }}</template>
+        <template v-else>Cargando datos…</template>
+        <template v-if="pendientes.length"> · {{ pendientes.length }} sin enviar</template>
+      </div>
+      <Pestanas
+        v-model="capaTexto"
+        class="capas"
+        flotante
+        etiqueta="Qué mostrar en el mapa"
+        :opciones="[
+          { valor: 'todo', texto: 'Todo' },
+          { valor: 'rutas', texto: 'Rutas' },
+          { valor: 'hogares', texto: 'Hogares' },
+        ]"
+      />
+    </header>
+
+    <div v-if="eligiendoEnMapa" class="mira" aria-hidden="true">
+      <PhPlus :size="40" />
+    </div>
+
+    <Transition name="sube">
+      <div v-if="aviso" class="tostada" role="status">{{ aviso }}</div>
+    </Transition>
+
+    <footer class="abajo">
+      <template v-if="!eligiendoEnMapa">
+        <button type="button" class="tramos-resumen" @click="verTramos = true">
+          <template v-if="rutasDistrito.length">
+            <span class="tramos-num cartel">{{ rutasDistrito.length }}</span>
+            <span>
+              <strong>{{ rutasDistrito.length === 1 ? 'tramo con problemas' : 'tramos con problemas' }}</strong>
+              en {{ distritoActual.nombre }}
+              <span v-if="ultimoTramo" class="secundario"> · último aviso {{ haceTexto(ultimoTramo, ahora) }}</span>
+            </span>
+          </template>
+          <span v-else>
+            <strong>Sin reportes recientes de rutas en {{ distritoActual.nombre }}.</strong>
+            <span class="secundario"> No quiere decir que estén libres.</span>
+          </span>
+        </button>
+
+        <div class="acciones">
+          <button type="button" class="btn btn-vial emergencia" @click="verEmergencia = true">
+            <PhPhoneCall :size="22" aria-hidden="true" />
+            <span>Emergencia</span>
+          </button>
+          <button type="button" class="redondo" aria-label="Mostrar mi ubicación" @click="ubicarme">
+            <PhCrosshair :size="22" />
+          </button>
+          <button type="button" class="btn btn-tinta reportar" @click="reportar()">Reportar</button>
+        </div>
+      </template>
+
+      <div v-else class="elegir">
+        <p class="elegir-texto">Mové el mapa hasta que la cruz quede justo en el lugar.</p>
+        <div class="elegir-botones">
+          <button type="button" class="btn btn-suave" @click="cancelarLugar">Cancelar</button>
+          <button type="button" class="btn btn-tinta" @click="confirmarLugar">Es acá</button>
+        </div>
+      </div>
+    </footer>
+
+    <button type="button" class="acerca-boton" aria-label="Acerca de Tape Itapúa" @click="verAcerca = true">
+      <PhInfo :size="20" />
+    </button>
+
+    <HojaReportar @mapa="elegirEnMapa" @unido="alUnir" />
+    <HojaDistritos v-model:abierto="verDistritos" :actual="distritoActual.id" :conteo="conteoPorDistrito" @elegir="irADistrito" />
+    <HojaEmergencia v-model:abierto="verEmergencia" :distrito-id="distritoActual.id" />
+    <HojaTramos v-model:abierto="verTramos" :rutas="rutas" :distrito-id="distritoActual.id" @ruta="abrirRuta" />
+    <HojaRuta v-model:abierto="verRuta" :ruta="rutaElegida" />
+    <HojaRiesgo v-model:abierto="verRiesgo" :punto="riesgoElegido" :rutas="rutas" @avisar="avisarEnRiesgo" @ruta="abrirRuta" />
+    <HojaAcerca v-model:abierto="verAcerca" @actualizar="traer" />
+  </main>
+</template>
+
+<style>
+.pantalla {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+}
+
+.arriba {
+  position: absolute;
+  z-index: 500;
+  top: calc(var(--arriba) + 10px);
+  left: 10px;
+  right: 10px;
+  display: grid;
+  gap: 8px;
+  pointer-events: none;
+}
+.arriba > * {
+  pointer-events: auto;
+}
+.barra {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 6px 6px 16px;
+  border-radius: var(--radio);
+  background: rgb(239 233 223 / 0.97);
+  box-shadow: var(--sombra);
+}
+.marca {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 0;
+  font-size: inherit;
+  font-weight: inherit;
+}
+.marca-tape {
+  font-size: 30px;
+  color: var(--tierra);
+  transform: translateY(2px);
+}
+.marca-lugar {
+  font-weight: 600;
+  font-size: 16px;
+}
+.selector {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 48px;
+  max-width: 60%;
+  padding: 0 14px;
+  border-radius: 10px;
+  background: var(--arcilla-honda);
+  font-weight: 600;
+  transition: background-color var(--t-corta) var(--ease);
+}
+.selector:hover {
+  background: var(--arcilla-marcada);
+}
+.selector-texto {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.estado-datos {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: rgb(239 233 223 / 0.92);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--tinta-suave);
+}
+.capas {
+  justify-self: start;
+}
+.capas .pestana {
+  min-height: 40px;
+  font-size: 14px;
+}
+
+.abajo {
+  position: absolute;
+  z-index: 500;
+  left: 10px;
+  right: 10px;
+  bottom: calc(var(--abajo) + 12px);
+  display: grid;
+  gap: 10px;
+}
+.tramos-resumen {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 10px 16px;
+  border-radius: var(--radio);
+  background: rgb(239 233 223 / 0.97);
+  box-shadow: var(--sombra);
+  text-align: left;
+  font-size: 15px;
+  line-height: 1.3;
+  transition: background-color var(--t-corta) var(--ease);
+}
+.tramos-resumen:hover {
+  background: var(--arcilla-honda);
+}
+.tramos-num {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  height: 44px;
+  padding: 0 8px;
+  border-radius: 10px;
+  background: var(--vial);
+  color: var(--vial-negro);
+  font-size: 30px;
+}
+.acciones {
+  display: grid;
+  grid-template-columns: auto 56px 1fr;
+  gap: 8px;
+}
+.emergencia {
+  padding: 0 16px;
+  box-shadow: var(--sombra);
+}
+.redondo {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: var(--radio);
+  background: var(--arcilla);
+  box-shadow: var(--sombra);
+  transition: background-color var(--t-corta) var(--ease);
+}
+.redondo:hover {
+  background: var(--arcilla-honda);
+}
+.reportar {
+  min-height: 60px;
+  font-size: 19px;
+  box-shadow: var(--sombra);
+}
+
+.mira {
+  position: absolute;
+  z-index: 450;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  color: var(--tinta);
+  filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 2px #fff);
+  pointer-events: none;
+}
+.eligiendo .capas,
+.eligiendo .estado-datos {
+  visibility: hidden;
+}
+.elegir {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  border-radius: var(--radio);
+  background: var(--arcilla);
+  box-shadow: var(--sombra);
+}
+.elegir-texto {
+  margin: 0;
+  font-weight: 600;
+}
+.elegir-botones {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr;
+  gap: 8px;
+}
+
+.acerca-boton {
+  position: absolute;
+  z-index: 500;
+  right: 10px;
+  top: calc(var(--arriba) + 128px);
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  background: rgb(239 233 223 / 0.96);
+  box-shadow: var(--sombra-baja);
+  transition: background-color var(--t-corta) var(--ease);
+}
+.acerca-boton:hover {
+  background: var(--arcilla-honda);
+}
+
+.tostada {
+  position: absolute;
+  z-index: 600;
+  left: 50%;
+  bottom: calc(var(--abajo) + 160px);
+  transform: translateX(-50%);
+  width: min(92vw, 420px);
+  padding: 14px 18px;
+  border-radius: var(--radio);
+  background: var(--tinta);
+  color: var(--arcilla);
+  box-shadow: var(--sombra);
+  font-weight: 600;
+}
+.sube-enter-active,
+.sube-leave-active {
+  transition: transform var(--t-media) var(--ease), opacity var(--t-media) var(--ease);
+}
+.sube-enter-from,
+.sube-leave-to {
+  opacity: 0;
+  transform: translate(-50%, 12px);
+}
+
+@media (min-width: 900px) {
+  .arriba {
+    left: 16px;
+    right: auto;
+    top: 16px;
+    width: 420px;
+  }
+  .abajo {
+    left: auto;
+    right: 16px;
+    bottom: 24px;
+    width: 420px;
+  }
+  .acerca-boton {
+    top: 16px;
+    right: 16px;
+  }
+}
+</style>

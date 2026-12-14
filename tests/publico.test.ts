@@ -1,0 +1,52 @@
+import { describe, expect, it } from 'vitest'
+import { hogarPublico, rutaPublica } from '../server/utils/publico'
+
+const fila = {
+  id: 7,
+  creado: new Date('2026-12-14T18:00:00Z'),
+  dispositivo: 'secreto-dispositivo-123456',
+  ipHash: 'hash-de-ip',
+  lat: -27.336789,
+  lng: -55.866123,
+  distritoId: '0701',
+  barrioId: '07011042',
+  luz: false,
+  luzDesde: 'hoy',
+  agua: 'no' as const,
+  aguaCasa: 'adentro' as const,
+  senal: 'sin' as const,
+  operadora: 'Tigo' as const,
+  comentario: 'Mi número es 0981 123 456',
+  origen: 'formulario',
+  oculto: false,
+}
+
+describe('datos públicos de hogares', () => {
+  const p = hogarPublico(fila)
+  const json = JSON.stringify(p)
+
+  it('no incluye dispositivo, IP ni comentario', () => {
+    expect(json).not.toContain('secreto-dispositivo')
+    expect(json).not.toContain('hash-de-ip')
+    expect(json).not.toContain('0981')
+    expect(p).not.toHaveProperty('comentario')
+  })
+
+  it('redondea la ubicación', () => {
+    expect(p.lat).toBe(-27.337)
+    expect(p.lng).toBe(-55.866)
+  })
+})
+
+describe('datos públicos de rutas', () => {
+  it('no incluye dispositivo ni IP', () => {
+    const r = rutaPublica({
+      id: 1, creado: new Date(), actualizado: new Date(), vence: new Date(), dispositivo: 'secreto-dispositivo-123456', ipHash: 'hash-de-ip',
+      tipo: 'agua', lat: -27.28939, lng: -55.82316, distritoId: '0701', comentario: 'agua sobre la PY06', confirmaciones: 2, libres: 0,
+      cerrado: false, oculto: false, riesgoId: 1,
+    })
+    const json = JSON.stringify(r)
+    expect(json).not.toContain('secreto-dispositivo')
+    expect(json).not.toContain('hash-de-ip')
+  })
+})
