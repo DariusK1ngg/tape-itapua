@@ -48,6 +48,7 @@ export default defineNuxtConfig({
 
   routeRules: {
     // Páginas para compartir: Vercel las guarda 60 s y las rehace en segundo plano
+    '/d': { isr: 60 },
     '/d/**': { isr: 60 },
     '/b/**': { isr: 60 },
     '/t/**': { isr: 60 },

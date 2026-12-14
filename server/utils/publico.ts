@@ -105,6 +105,11 @@ export function oficialPublico(o: FilaOficial): OficialPublico {
 // Una sola consulta que arma todo el estado en JSON. Con el pooler de transacciones de Supabase
 // es más seguro que varias consultas en paralelo sobre pocas conexiones.
 export async function leerEstado(): Promise<Estado> {
+  // Solo en desarrollo y sin base: un estado de prueba guardado en un archivo, para revisar las páginas
+  if (import.meta.dev && process.env.TAPE_ESTADO_PRUEBA) {
+    const { readFile } = await import('node:fs/promises')
+    return { ...JSON.parse(await readFile(process.env.TAPE_ESTADO_PRUEBA, 'utf8')), generado: new Date().toISOString() }
+  }
   const { sql } = usarDb()
   const [fila] = await sql<{ e: Record<string, unknown[]> }[]>`
     select json_build_object(

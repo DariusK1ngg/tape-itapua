@@ -119,3 +119,30 @@ export function textoCompartirTramo(t: RutaPublica, distrito: string, url: strin
 export function enlaceWhatsApp(texto: string): string {
   return `https://wa.me/?text=${encodeURIComponent(texto)}`
 }
+
+export interface DistritoResumen {
+  id: string
+  nombre: string
+  tramos: number
+  color: ColorSemaforo
+  reportes: number
+  oficiales: number
+  ayuda: number
+}
+
+// Una línea por distrito, para la portada de páginas por distrito
+export function resumirDistritos(e: Estado, distritos: { id: string; nombre: string }[], ahora: Date): DistritoResumen[] {
+  const hogares = hogaresRecientes(e, ahora)
+  return distritos.map((d) => {
+    const s = calcularSemaforo(hogares.filter((h) => h.d === d.id))
+    return {
+      id: d.id,
+      nombre: d.nombre,
+      tramos: e.rutas.filter((r) => r.d === d.id).length,
+      color: s.color,
+      reportes: s.reportes,
+      oficiales: e.oficiales.filter((o) => o.d === d.id).length,
+      ayuda: e.ayuda.filter((a) => a.d === d.id).length,
+    }
+  })
+}

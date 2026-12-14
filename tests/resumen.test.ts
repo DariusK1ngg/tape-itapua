@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { horaPy, lineaTramos, resumirZona, textoCompartirTramo, textoCompartirZona } from '#shared/resumen'
+import { horaPy, lineaTramos, resumirDistritos, resumirZona, textoCompartirTramo, textoCompartirZona } from '#shared/resumen'
 import type { Estado, RutaPublica } from '#shared/tipos'
 
 const ahora = new Date('2026-12-14T18:30:00Z')
@@ -40,5 +40,16 @@ describe('textos para compartir', () => {
     const riesgo = [{ id: 1, nombre: 'Arroyo Porã', detalle: '', lat: 0, lng: 0, d: '0701', ruta: 'PY06', aVerificar: true }]
     const r = resumirZona({ ...vacio, rutas: [ruta], riesgo }, zona, new Map(), ahora)
     expect(r.riesgoSinReportes).toHaveLength(0)
+  })
+})
+
+describe('resumen por distrito', () => {
+  it('cuenta los tramos de cada distrito y deja en gris los que no tienen hogares', () => {
+    const lista = resumirDistritos({ ...vacio, rutas: [ruta, { ...ruta, id: 8 }] }, [
+      { id: '0701', nombre: 'Encarnación' },
+      { id: '0714', nombre: 'Hohenau' },
+    ], ahora)
+    expect(lista[0]).toMatchObject({ id: '0701', tramos: 2, color: 'gris', reportes: 0 })
+    expect(lista[1]).toMatchObject({ id: '0714', tramos: 0 })
   })
 })
