@@ -62,7 +62,8 @@ export function useEstado() {
     const cliente = new RealtimeClient(`${cfg.supabaseUrl.replace(/^http/, 'ws')}/realtime/v1`, {
       params: { apikey: cfg.supabaseAnonKey, eventsPerSecond: 5 },
     })
-    const canal = cliente.channel('itapua')
+    // Canal privado: la clave pública solo permite escuchar (política en realtime.messages)
+    const canal = cliente.channel('itapua', { config: { private: true } })
     canal
       .on('broadcast', { event: 'hogar' }, ({ payload }) => sumarHogar(payload as HogarPublico))
       .on('broadcast', { event: 'ruta' }, ({ payload }) => sumarRuta(payload as RutaPublica))

@@ -15,6 +15,13 @@
       "when": 1797256836540,
       "tag": "0001_seguridad",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797258650204,
+      "tag": "0002_realtime_privado",
+      "breakpoints": true
     }
   ]
 }

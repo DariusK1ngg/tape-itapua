@@ -2,15 +2,18 @@ import { redondearPublico } from '#shared/reglas'
 import type { Estado, HogarPublico, RiesgoPublico, RutaPublica } from '#shared/tipos'
 import type { reportesHogar, reportesRuta } from '../db/schema'
 
+// El pooler de transacciones puede devolver las fechas como texto
+export const fecha = (v: Date | string) => (v instanceof Date ? v : new Date(v))
+
 type FilaHogar = typeof reportesHogar.$inferSelect
 type FilaRuta = typeof reportesRuta.$inferSelect
 
 export function hogarPublico(r: FilaHogar): HogarPublico {
   return {
-    id: r.id,
-    t: r.creado.toISOString(),
-    lat: redondearPublico(r.lat),
-    lng: redondearPublico(r.lng),
+    id: Number(r.id),
+    t: fecha(r.creado).toISOString(),
+    lat: redondearPublico(Number(r.lat)),
+    lng: redondearPublico(Number(r.lng)),
     d: r.distritoId,
     b: r.barrioId,
     luz: r.luz,
@@ -24,17 +27,17 @@ export function hogarPublico(r: FilaHogar): HogarPublico {
 
 export function rutaPublica(r: FilaRuta): RutaPublica {
   return {
-    id: r.id,
+    id: Number(r.id),
     tipo: r.tipo,
-    lat: r.lat,
-    lng: r.lng,
+    lat: Number(r.lat),
+    lng: Number(r.lng),
     d: r.distritoId,
     comentario: r.comentario,
-    creado: r.creado.toISOString(),
-    actualizado: r.actualizado.toISOString(),
-    vence: r.vence.toISOString(),
-    confirmaciones: r.confirmaciones,
-    libres: r.libres,
+    creado: fecha(r.creado).toISOString(),
+    actualizado: fecha(r.actualizado).toISOString(),
+    vence: fecha(r.vence).toISOString(),
+    confirmaciones: Number(r.confirmaciones),
+    libres: Number(r.libres),
     riesgoId: r.riesgoId,
   }
 }

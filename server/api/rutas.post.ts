@@ -19,6 +19,7 @@ export default defineEventHandler(async (event) => {
     where tipo = ${d.tipo} and vence > now() and not cerrado and not oculto
       and lat between ${d.lat - margen} and ${d.lat + margen} and lng between ${d.lng - margen} and ${d.lng + margen}`
   const existente = cercanos
+    .map((r) => ({ ...r, actualizado: fecha(r.actualizado), vence: fecha(r.vence) }))
     .map((r) => ({ r, m: distanciaMetros([r.lat, r.lng], [d.lat, d.lng]) }))
     .filter((x) => x.m <= RUTA.radioUnirMetros)
     .sort((a, b) => a.m - b.m)[0]?.r
