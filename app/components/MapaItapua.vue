@@ -303,11 +303,7 @@ function emitirCentro() {
   emit('mueve', { lat: c.lat, lng: c.lng, zoom: mapa.getZoom(), distritoId: distritoBajo(c.lat, c.lng) })
 }
 
-// Encuadre: al abrir, el mapa muestra todos los avisos que hay. Si no hay ninguno, todo el departamento.
-// Deja de acomodarse solo en cuanto la persona toca el mapa o pide ir a un lugar.
-let fijado = false
-let puntosEncuadrados = -1
-const inicio = Date.now()
+// Al abrir o recargar se ve todo el departamento; los grupos de marcas muestran dónde hay avisos
 const itapua = () => L.latLngBounds([LIMITES_ITAPUA.latMin, LIMITES_ITAPUA.lngMin], [LIMITES_ITAPUA.latMax, LIMITES_ITAPUA.lngMax])
 
 function margen(): Leaflet.FitBoundsOptions {
@@ -317,28 +313,11 @@ function margen(): Leaflet.FitBoundsOptions {
     : { paddingTopLeft: [24, 220], paddingBottomRight: [24, 220] }
 }
 
-function puntosDe(e: Estado): [number, number][] {
-  const p: [number, number][] = []
-  for (const x of [...(e.rutas ?? []), ...(e.hogares ?? []), ...(e.ayuda ?? [])]) p.push([x.lat, x.lng])
-  for (const x of [...(e.oficiales ?? []), ...(e.vehiculos ?? [])]) if (x.lat !== null && x.lng !== null) p.push([x.lat, x.lng])
-  return p
-}
-
-function encuadrar(e: Estado | null, animar: boolean) {
-  const p = e ? puntosDe(e) : []
-  if (p.length === puntosEncuadrados) return
-  puntosEncuadrados = p.length
-  const caja = p.length ? L.latLngBounds(p) : itapua()
-  mapa.fitBounds(caja, { ...margen(), maxZoom: 14, animate: animar && !reducir(), duration: 0.6 })
-}
-
 function verItapua() {
-  fijado = true
   mapa?.flyToBounds(itapua(), { ...margen(), duration: reducir() ? 0 : 0.6 })
 }
 
 function irA(lat: number, lng: number, zoom = 14) {
-  fijado = true
   mapa?.flyTo([lat, lng], zoom, { duration: reducir() ? 0 : 0.6 })
 }
 
@@ -382,9 +361,6 @@ onMounted(async () => {
   })
   mapa.fitBounds(itapua(), margen())
   mapa.attributionControl.setPrefix(false)
-  const tocar = () => (fijado = true)
-  el.value!.addEventListener('pointerdown', tocar, { once: true })
-  el.value!.addEventListener('wheel', tocar, { once: true, passive: true })
 
   const cfg = useRuntimeConfig().public
   const OSM = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
@@ -409,11 +385,21 @@ onMounted(async () => {
     maxClusterRadius: (z) => (z >= 15 ? 32 : 52),
     showCoverageOnHover: false,
     spiderfyOnMaxZoom: true,
+    spiderfyDistanceMultiplier: 2.6,
     animate: !reducir(),
     iconCreateFunction: iconoGrupo,
     spiderLegPolylineOptions: { weight: 1.5, color: '#13241a', opacity: 0.6 },
     chunkedLoading: true,
   }).addTo(mapa)
+  // Marcas en el mismo lugar: el primer toque las abre en abanico y tocar otra vez el centro las vuelve a juntar
+  // `abierto` se marca cuando termina de abrirse, así el toque que lo abre no lo cierra en el mismo momento
+  let abierto: Leaflet.MarkerCluster | null = null
+  racimo.on('spiderfied', (e) => (abierto = (e as unknown as { cluster: Leaflet.MarkerCluster }).cluster))
+  racimo.on('unspiderfied', () => (abierto = null))
+  racimo.on('clusterclick', (e) => {
+    const grupo = (e as unknown as { layer: Leaflet.MarkerCluster }).layer
+    if (abierto && grupo === abierto) grupo.unspiderfy()
+  })
   aplicarCapa()
 
   // Los límites se piden cuando el mapa base ya cargó, para no competir con las teselas
@@ -465,8 +451,6 @@ function pintarTodo(e: Estado) {
   pintarVehiculos(e.vehiculos ?? [])
   pintarOficiales(e.oficiales ?? [])
   pintarZonas()
-  // Los primeros segundos el encuadre sigue a los datos (primero los guardados, después los nuevos)
-  if (!fijado && Date.now() - inicio < 20_000) encuadrar(e, !primeraCarga)
   primeraCarga = false
 }
 
