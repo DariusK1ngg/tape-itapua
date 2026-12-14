@@ -2,6 +2,7 @@
 import { PhCaretDown, PhCrosshair, PhInfo, PhPhoneCall, PhPlus, PhWifiSlash } from '@phosphor-icons/vue'
 import { haceTexto } from '#shared/reglas'
 import type { RiesgoPublico } from '#shared/tipos'
+import type { Capa } from '#shared/tipos'
 import { ENCARNACION, distritoEn, type Distrito } from '~/utils/distritos'
 
 const { estado, descargado, conexion, iniciar: iniciarEstado, traer } = useEstado()
@@ -16,7 +17,7 @@ const mapa = ref<{
   marcarYo: (lat: number, lng: number, precision: number) => void
 }>()
 
-const capa = ref<'todo' | 'rutas' | 'hogares'>('todo')
+const capa = ref<Capa>('todo')
 const capaTexto = computed({ get: () => capa.value as string, set: (v) => (capa.value = v as typeof capa.value) })
 const distritoActual = ref<Distrito>(ENCARNACION)
 const verDistritos = ref(false)
@@ -27,10 +28,21 @@ const rutaId = ref<number | null>(null)
 const riesgoId = ref<number | null>(null)
 const verRuta = ref(false)
 const verRiesgo = ref(false)
+const zona = ref<{ tipo: 'barrio' | 'distrito'; id: string; nombre: string } | null>(null)
+const verZona = ref(false)
+const ayudaId = ref<number | null>(null)
+const verAyuda = ref(false)
+const vehiculoId = ref<number | null>(null)
+const verVehiculos = ref(false)
+const oficialId = ref<number | null>(null)
+const verOficial = ref(false)
 const aviso = ref<string | null>(null)
 
 // Cada hoja se descarga la primera vez que se abre; así la carga inicial queda liviana en 3G
-const montadas = reactive({ reportar: false, distritos: false, emergencia: false, tramos: false, ruta: false, riesgo: false, acerca: false })
+const montadas = reactive({
+  reportar: false, distritos: false, emergencia: false, tramos: false, ruta: false, riesgo: false, acerca: false,
+  zona: false, ayuda: false, vehiculos: false, oficial: false,
+})
 watchEffect(() => {
   if (reportarAbierto.value) montadas.reportar = true
   if (verDistritos.value) montadas.distritos = true
@@ -39,11 +51,20 @@ watchEffect(() => {
   if (verRuta.value) montadas.ruta = true
   if (verRiesgo.value) montadas.riesgo = true
   if (verAcerca.value) montadas.acerca = true
+  if (verZona.value) montadas.zona = true
+  if (verAyuda.value) montadas.ayuda = true
+  if (verVehiculos.value) montadas.vehiculos = true
+  if (verOficial.value) montadas.oficial = true
 })
 
 const rutas = computed(() => estado.value?.rutas ?? [])
 const rutaElegida = computed(() => rutas.value.find((r) => r.id === rutaId.value) ?? null)
 const riesgoElegido = computed(() => estado.value?.riesgo.find((r) => r.id === riesgoId.value) ?? null)
+const ayudaElegida = computed(() => estado.value?.ayuda?.find((a) => a.id === ayudaId.value) ?? null)
+const ayudaDistrito = computed(() => (estado.value?.ayuda ?? []).filter((a) => a.d === distritoActual.value.id))
+const vehiculos = computed(() => estado.value?.vehiculos ?? [])
+const vehiculosDistrito = computed(() => vehiculos.value.filter((v) => v.distritos.includes(distritoActual.value.id)))
+const oficiales = computed(() => estado.value?.oficiales ?? [])
 const rutasDistrito = computed(() => rutas.value.filter((r) => r.d === distritoActual.value.id))
 const conteoPorDistrito = computed(() => {
   const c: Record<string, number> = {}
@@ -63,6 +84,36 @@ function abrirRiesgo(id: number) {
   riesgoId.value = id
   verRiesgo.value = true
 }
+function abrirZona(z: { tipo: 'barrio' | 'distrito'; id: string; nombre: string }) {
+  zona.value = z
+  verZona.value = true
+}
+function abrirAyuda(id: number) {
+  ayudaId.value = id
+  verAyuda.value = true
+}
+function abrirVehiculos(id: number | null = null) {
+  vehiculoId.value = id
+  verVehiculos.value = true
+}
+function abrirOficial(id: number | null = null) {
+  oficialId.value = id
+  verOficial.value = true
+}
+function ofrecerVehiculo() {
+  verVehiculos.value = false
+  useState('reporte:ayuda').value = 'vehiculo'
+  reportar('ayuda')
+}
+function reportarDesdeZona() {
+  verZona.value = false
+  reportar('hogar')
+}
+function abrirResumen() {
+  if (capa.value === 'ayuda') abrirVehiculos()
+  else if (capa.value === 'oficial') abrirOficial()
+  else verTramos.value = true
+}
 function alMover(c: { lat: number; lng: number; zoom: number; distritoId: string | null }) {
   if (c.zoom < 9) return
   const d = distritoPorId(c.distritoId)
@@ -73,7 +124,7 @@ function irADistrito(d: Distrito) {
   mapa.value?.irADistrito(d)
 }
 
-function reportar(tipo: 'hogar' | 'ruta' = tipoReporte.value) {
+function reportar(tipo: 'hogar' | 'ruta' | 'ayuda' = tipoReporte.value) {
   tipoReporte.value = tipo
   reportarAbierto.value = true
 }
@@ -112,7 +163,7 @@ onMounted(async () => {
   iniciarEnvios()
   // Con la red libre, se adelanta la descarga de las hojas para que abran al instante
   const despues = (fn: () => void) => ('requestIdleCallback' in window ? requestIdleCallback(fn, { timeout: 6000 }) : setTimeout(fn, 4000))
-  despues(() => prefetchComponents(['HojaEmergencia', 'HojaReportar', 'HojaRuta', 'HojaRiesgo', 'HojaTramos', 'HojaDistritos']))
+  despues(() => prefetchComponents(['HojaEmergencia', 'HojaReportar', 'HojaRuta', 'HojaRiesgo', 'HojaTramos', 'HojaDistritos', 'HojaZona', 'HojaAyuda', 'HojaVehiculos', 'HojaOficial']))
   try {
     const p = await navigator.permissions?.query({ name: 'geolocation' })
     if (p?.state === 'granted') {
@@ -139,8 +190,13 @@ useSeoMeta({
         ref="mapa"
         :estado="estado"
         :capa="capa"
+        :ahora="ahora"
         @ruta="abrirRuta"
         @riesgo="abrirRiesgo"
+        @ayuda="abrirAyuda"
+        @vehiculo="abrirVehiculos"
+        @oficial="abrirOficial"
+        @zona="abrirZona"
         @mueve="alMover"
       />
     </ClientOnly>
@@ -174,7 +230,9 @@ useSeoMeta({
         :opciones="[
           { valor: 'todo', texto: 'Todo' },
           { valor: 'rutas', texto: 'Rutas' },
-          { valor: 'hogares', texto: 'Hogares' },
+          { valor: 'barrios', texto: 'Barrios' },
+          { valor: 'ayuda', texto: 'Ayuda' },
+          { valor: 'oficial', texto: 'Oficial' },
         ]"
       />
     </header>
@@ -189,8 +247,30 @@ useSeoMeta({
 
     <footer class="abajo">
       <template v-if="!eligiendoEnMapa">
-        <button type="button" class="tramos-resumen" @click="verTramos = true">
-          <template v-if="rutasDistrito.length">
+        <button type="button" class="tramos-resumen" @click="abrirResumen">
+          <template v-if="capa === 'ayuda'">
+            <span class="tramos-num cartel resumen-verde">{{ ayudaDistrito.length + vehiculosDistrito.length }}</span>
+            <span>
+              <strong>{{ ayudaDistrito.length }} {{ ayudaDistrito.length === 1 ? 'punto de ayuda' : 'puntos de ayuda' }}</strong>
+              y <strong>{{ vehiculosDistrito.length }} {{ vehiculosDistrito.length === 1 ? 'vehículo' : 'vehículos' }}</strong>
+              en {{ distritoActual.nombre }}
+              <span class="secundario"> · ver vehículos</span>
+            </span>
+          </template>
+          <template v-else-if="capa === 'oficial'">
+            <span class="tramos-num cartel resumen-oficial">{{ oficiales.length }}</span>
+            <span>
+              <strong>{{ oficiales.length === 1 ? 'aviso oficial vigente' : 'avisos oficiales vigentes' }}</strong>
+              <span class="secundario"> · Municipalidad, COE, SEN, ANDE, Patrulla Caminera</span>
+            </span>
+          </template>
+          <template v-else-if="capa === 'barrios'">
+            <span>
+              <strong>Tocá un barrio o distrito para ver cómo está.</strong>
+              <span class="secundario"> Rojo: la mayoría sin servicios. Gris: pocos reportes.</span>
+            </span>
+          </template>
+          <template v-else-if="rutasDistrito.length">
             <span class="tramos-num cartel">{{ rutasDistrito.length }}</span>
             <span>
               <strong>{{ rutasDistrito.length === 1 ? 'tramo con problemas' : 'tramos con problemas' }}</strong>
@@ -237,6 +317,10 @@ useSeoMeta({
     <LazyHojaRuta v-if="montadas.ruta" v-model:abierto="verRuta" :ruta="rutaElegida" />
     <LazyHojaRiesgo v-if="montadas.riesgo" v-model:abierto="verRiesgo" :punto="riesgoElegido" :rutas="rutas" @avisar="avisarEnRiesgo" @ruta="abrirRuta" />
     <LazyHojaAcerca v-if="montadas.acerca" v-model:abierto="verAcerca" @actualizar="traer" />
+    <LazyHojaZona v-if="montadas.zona" v-model:abierto="verZona" :zona="zona" :hogares="estado?.hogares ?? []" @reportar="reportarDesdeZona" />
+    <LazyHojaAyuda v-if="montadas.ayuda" v-model:abierto="verAyuda" :punto="ayudaElegida" />
+    <LazyHojaVehiculos v-if="montadas.vehiculos" v-model:abierto="verVehiculos" :vehiculos="vehiculos" :distrito-id="distritoActual.id" :elegido="vehiculoId" @ofrecer="ofrecerVehiculo" />
+    <LazyHojaOficial v-if="montadas.oficial" v-model:abierto="verOficial" :avisos="oficiales" :elegido="oficialId" :distrito-id="distritoActual.id" />
   </main>
 </template>
 
@@ -329,8 +413,16 @@ useSeoMeta({
   font-weight: 600;
   color: var(--tinta-suave);
 }
+/* Cinco capas: en pantallas chicas la fila se desliza de costado */
 .capas {
   justify-self: start;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+  border-radius: var(--radio);
+}
+.capas .pestanas {
+  width: max-content;
 }
 .capas .pestana {
   min-height: 40px;
@@ -374,6 +466,14 @@ useSeoMeta({
   background: var(--vial);
   color: var(--vial-negro);
   font-size: 30px;
+}
+.resumen-verde {
+  background: var(--verde);
+  color: #fff;
+}
+.resumen-oficial {
+  background: var(--tinta);
+  color: #fff;
 }
 .acciones {
   display: grid;

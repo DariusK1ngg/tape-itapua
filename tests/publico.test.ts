@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { hogarPublico, rutaPublica } from '../server/utils/publico'
+import { hogarPublico, rutaPublica, vehiculoPublico } from '../server/utils/publico'
 
 const fila = {
   id: 7,
@@ -48,5 +48,22 @@ describe('datos públicos de rutas', () => {
     const json = JSON.stringify(r)
     expect(json).not.toContain('secreto-dispositivo')
     expect(json).not.toContain('hash-de-ip')
+  })
+})
+
+describe('vehículos en el estado público', () => {
+  it('nunca incluye el teléfono ni el celular, y la base sale a ~1 km', () => {
+    const v = vehiculoPublico({
+      id: 3, creado: new Date(), renovado: new Date(), vence: new Date(), dispositivo: 'secreto-dispositivo-123456', ipHash: 'hash-de-ip',
+      tipo: 'lancha', capacidad: '6 personas', zona: 'Costanera de Encarnación', distritos: ['0701'], horario: 'De 6 a 18',
+      contacto: 'whatsapp', telefono: '0981555444', lat: -27.33671, lng: -55.86612, verificado: false, denuncias: 0, enRevision: false, oculto: false,
+    })
+    const json = JSON.stringify(v)
+    expect(json).not.toContain('0981555444')
+    expect(json).not.toContain('555')
+    expect(json).not.toContain('secreto-dispositivo')
+    expect(json).not.toContain('hash-de-ip')
+    expect(v).not.toHaveProperty('telefono')
+    expect(v.lat).toBe(-27.34)
   })
 })

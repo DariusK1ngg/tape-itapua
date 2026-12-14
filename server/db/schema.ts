@@ -105,3 +105,90 @@ export const registroModeracion = pgTable('registro_moderacion', {
   objetoId: varchar({ length: 40 }).notNull(),
   detalle: text().default(sql`null`),
 })
+
+export const tipoAyudaEnum = pgEnum('tipo_ayuda', ['albergue', 'agua', 'carga', 'internet', 'comida', 'bano', 'donaciones'])
+export const votoAyudaEnum = pgEnum('voto_ayuda', ['sigue', 'no_esta'])
+export const tipoVehiculoEnum = pgEnum('tipo_vehiculo', ['camion', 'camioneta', 'tractor', 'lancha', 'bote', 'moto_agua'])
+export const contactoEnum = pgEnum('contacto', ['whatsapp', 'llamada'])
+export const motivoDenunciaEnum = pgEnum('motivo_denuncia', ['cobra', 'no_responde', 'otro'])
+export const tipoOficialEnum = pgEnum('tipo_oficial', ['corte', 'ruta_cerrada', 'ruta_habilitada', 'albergue', 'alerta'])
+
+export const puntosAyuda = pgTable('puntos_ayuda', {
+  id: bigint({ mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+  creado: ahora(),
+  vence: timestamp({ withTimezone: true }).notNull(),
+  dispositivo: varchar({ length: 64 }),
+  ipHash: varchar({ length: 64 }),
+  nombre: varchar({ length: 80 }).notNull(),
+  tipos: tipoAyudaEnum().array().notNull(),
+  detalle: varchar({ length: 200 }),
+  horario: varchar({ length: 80 }),
+  lat: doublePrecision().notNull(),
+  lng: doublePrecision().notNull(),
+  distritoId: varchar({ length: 4 }),
+  oficial: boolean().notNull().default(false),
+  fuente: text(),
+  fuenteUrl: text(),
+  confirmaciones: integer().notNull().default(0),
+  noEsta: integer().notNull().default(0),
+  cerrado: boolean().notNull().default(false),
+  oculto: boolean().notNull().default(false),
+}, (t) => [index('ayuda_vence_idx').on(t.vence)])
+
+export const votosAyuda = pgTable('votos_ayuda', {
+  id: bigint({ mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+  creado: ahora(),
+  puntoId: bigint({ mode: 'number' }).notNull().references(() => puntosAyuda.id, { onDelete: 'cascade' }),
+  dispositivo: varchar({ length: 64 }).notNull(),
+  ipHash: varchar({ length: 64 }).notNull(),
+  voto: votoAyudaEnum().notNull(),
+}, (t) => [index('votos_ayuda_idx').on(t.puntoId, t.dispositivo)])
+
+// El teléfono nunca sale en el estado público ni en los datos abiertos: solo por /contacto
+export const vehiculos = pgTable('vehiculos', {
+  id: bigint({ mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+  creado: ahora(),
+  renovado: ahora(),
+  vence: timestamp({ withTimezone: true }).notNull(),
+  dispositivo: varchar({ length: 64 }).notNull(),
+  ipHash: varchar({ length: 64 }).notNull(),
+  tipo: tipoVehiculoEnum().notNull(),
+  capacidad: varchar({ length: 60 }).notNull(),
+  zona: varchar({ length: 120 }).notNull(),
+  distritos: varchar({ length: 4 }).array().notNull(),
+  horario: varchar({ length: 80 }).notNull(),
+  contacto: contactoEnum().notNull(),
+  telefono: varchar({ length: 12 }).notNull(),
+  lat: doublePrecision(),
+  lng: doublePrecision(),
+  verificado: boolean().notNull().default(false),
+  denuncias: integer().notNull().default(0),
+  enRevision: boolean().notNull().default(false),
+  oculto: boolean().notNull().default(false),
+}, (t) => [index('vehiculos_vence_idx').on(t.vence)])
+
+export const denunciasVehiculo = pgTable('denuncias_vehiculo', {
+  id: bigint({ mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+  creado: ahora(),
+  vehiculoId: bigint({ mode: 'number' }).notNull().references(() => vehiculos.id, { onDelete: 'cascade' }),
+  dispositivo: varchar({ length: 64 }).notNull(),
+  ipHash: varchar({ length: 64 }).notNull(),
+  motivo: motivoDenunciaEnum().notNull(),
+  detalle: varchar({ length: 140 }),
+}, (t) => [index('denuncias_vehiculo_idx').on(t.vehiculoId, t.dispositivo)])
+
+export const avisosOficiales = pgTable('avisos_oficiales', {
+  id: bigint({ mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+  creado: ahora(),
+  usuarioId: uuid().notNull(),
+  tipo: tipoOficialEnum().notNull(),
+  titulo: varchar({ length: 120 }).notNull(),
+  detalle: varchar({ length: 400 }),
+  fuente: varchar({ length: 40 }).notNull(),
+  fuenteUrl: text().notNull(),
+  lat: doublePrecision(),
+  lng: doublePrecision(),
+  distritoId: varchar({ length: 4 }),
+  vigenteHasta: timestamp({ withTimezone: true }).notNull(),
+  activo: boolean().notNull().default(true),
+})

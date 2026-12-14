@@ -122,3 +122,46 @@ export function calcularSemaforo(datos: DatoHogar[]): ResultadoSemaforo {
     n < SEMAFORO.minimoReportes ? 'gris' : indice >= SEMAFORO.rojo ? 'rojo' : indice >= SEMAFORO.amarillo ? 'amarillo' : 'verde'
   return { color, reportes: n, ...r, indice }
 }
+
+// Puntos de ayuda: se borran solos si nadie los confirma en 48 h
+export const AYUDA = { vidaHoras: 48, noEstaParaCerrar: 2 } as const
+
+export interface EstadoAyuda {
+  vence: Date
+  confirmaciones: number
+  noEsta: number
+  cerrado: boolean
+}
+
+export function aplicarVotoAyuda(p: EstadoAyuda, voto: 'sigue' | 'no_esta', ahora: Date): EstadoAyuda {
+  if (p.cerrado) return p
+  if (voto === 'sigue') {
+    return { ...p, confirmaciones: p.confirmaciones + 1, vence: new Date(ahora.getTime() + AYUDA.vidaHoras * HORA) }
+  }
+  const noEsta = p.noEsta + 1
+  return { ...p, noEsta, cerrado: noEsta >= AYUDA.noEstaParaCerrar && noEsta > p.confirmaciones }
+}
+
+// Vehículos: el ofrecimiento dura 24 h; el dueño lo renueva desde el mismo celular.
+// Con 3 denuncias de celulares distintos se oculta hasta que la moderación lo revise.
+export const VEHICULO = { vidaHoras: 24, denunciasParaOcultar: 3 } as const
+
+export interface EstadoVehiculo {
+  vence: Date
+  denuncias: number
+  enRevision: boolean
+  oculto: boolean
+}
+
+export function renovarVehiculo(v: EstadoVehiculo, ahora: Date): EstadoVehiculo {
+  return { ...v, vence: new Date(ahora.getTime() + VEHICULO.vidaHoras * HORA) }
+}
+
+export function denunciarVehiculo(v: EstadoVehiculo): EstadoVehiculo {
+  const denuncias = v.denuncias + 1
+  return { ...v, denuncias, enRevision: v.enRevision || denuncias >= VEHICULO.denunciasParaOcultar }
+}
+
+export function vehiculoVisible(v: EstadoVehiculo, ahora: Date): boolean {
+  return !v.oculto && !v.enRevision && v.vence.getTime() > ahora.getTime()
+}

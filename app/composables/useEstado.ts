@@ -39,21 +39,23 @@ export function useEstado() {
     }, espera)
   }
 
-  function sumarHogar(h: HogarPublico) {
+  type Lista = 'hogares' | 'rutas' | 'ayuda' | 'vehiculos' | 'oficiales' | 'riesgo'
+
+  function poner<K extends Lista>(lista: K, item: Estado[K][number]) {
     if (!estado.value) return
-    estado.value = { ...estado.value, hogares: [h, ...estado.value.hogares.filter((x) => x.id !== h.id)] }
+    const actual = (estado.value[lista] ?? []) as { id: number }[]
+    estado.value = { ...estado.value, [lista]: [item, ...actual.filter((x) => x.id !== (item as { id: number }).id)] }
   }
 
-  function sumarRuta(r: RutaPublica) {
+  function quitar(lista: Lista, id: number) {
     if (!estado.value) return
-    const resto = estado.value.rutas.filter((x) => x.id !== r.id)
-    estado.value = { ...estado.value, rutas: [r, ...resto] }
+    const actual = (estado.value[lista] ?? []) as { id: number }[]
+    estado.value = { ...estado.value, [lista]: actual.filter((x) => x.id !== id) }
   }
 
-  function quitarRuta(id: number) {
-    if (!estado.value) return
-    estado.value = { ...estado.value, rutas: estado.value.rutas.filter((x) => x.id !== id) }
-  }
+  const sumarHogar = (h: HogarPublico) => poner('hogares', h)
+  const sumarRuta = (r: RutaPublica) => poner('rutas', r)
+  const quitarRuta = (id: number) => quitar('rutas', id)
 
   async function conectarVivo() {
     const cfg = useRuntimeConfig().public
@@ -64,10 +66,14 @@ export function useEstado() {
     })
     // Canal privado: la clave pública solo permite escuchar (política en realtime.messages)
     const canal = cliente.channel('itapua', { config: { private: true } })
+    const eventos: [string, Lista][] = [
+      ['hogar', 'hogares'], ['ruta', 'rutas'], ['ayuda', 'ayuda'], ['vehiculo', 'vehiculos'], ['oficial', 'oficiales'], ['riesgo', 'riesgo'],
+    ]
+    for (const [ev, lista] of eventos) {
+      canal.on('broadcast', { event: ev }, ({ payload }) => poner(lista, payload as never))
+      canal.on('broadcast', { event: `${ev}_fin` }, ({ payload }) => quitar(lista, (payload as { id: number }).id))
+    }
     canal
-      .on('broadcast', { event: 'hogar' }, ({ payload }) => sumarHogar(payload as HogarPublico))
-      .on('broadcast', { event: 'ruta' }, ({ payload }) => sumarRuta(payload as RutaPublica))
-      .on('broadcast', { event: 'ruta_fin' }, ({ payload }) => quitarRuta((payload as { id: number }).id))
       .subscribe((s) => {
         const antes = canalVivo
         canalVivo = s === 'SUBSCRIBED'
@@ -103,5 +109,5 @@ export function useEstado() {
     setTimeout(() => conectarVivo().catch(() => {}), 1500)
   }
 
-  return { estado, descargado, conexion, iniciar, traer, sumarHogar, sumarRuta, quitarRuta }
+  return { estado, descargado, conexion, iniciar, traer, sumarHogar, sumarRuta, quitarRuta, poner, quitar }
 }

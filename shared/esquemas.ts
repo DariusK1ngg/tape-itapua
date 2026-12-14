@@ -1,6 +1,8 @@
 import { z } from 'zod'
 
-import { LIMITES_ITAPUA, LUZ_DESDE, OPERADORAS, RAPIDOS, TIPOS_RUTA } from './constantes'
+import {
+  FUENTES_OFICIALES, LIMITES_ITAPUA, LUZ_DESDE, MOTIVOS_DENUNCIA, OPERADORAS, RAPIDOS, TIPOS_AYUDA, TIPOS_OFICIAL, TIPOS_RUTA, TIPOS_VEHICULO,
+} from './constantes'
 
 export * from './constantes'
 
@@ -67,3 +69,74 @@ export function pidePeligro(texto: string | undefined | null): boolean {
   const t = texto.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
   return PALABRAS_PELIGRO.some((p) => t.includes(p))
 }
+
+// Teléfono paraguayo: 09xx xxx xxx o fijo con código de área. Se guarda sin espacios.
+export const telefonoSchema = z
+  .string()
+  .transform((v) => v.replace(/[\s().-]/g, '').replace(/^\+?595/, '0'))
+  .pipe(z.string().regex(/^0\d{8,9}$/, 'Escribí el número con el código: 0981 123 456 o 071 204 600'))
+
+const texto = (max: number, msg?: string) =>
+  z.string().trim().max(max, msg ?? `Máximo ${max} caracteres`)
+
+export const ayudaSchema = z.object({
+  dispositivo: dispositivoSchema,
+  lat,
+  lng,
+  nombre: texto(80).min(3, 'Poné un nombre que se reconozca, por ejemplo "Parroquia San Roque"'),
+  tipos: z.array(z.enum(TIPOS_AYUDA)).min(1, 'Elegí qué se ofrece').max(7),
+  detalle: texto(200).optional().transform((v) => v || undefined),
+  horario: texto(80).optional().transform((v) => v || undefined),
+  web: trampa,
+}).refine((d) => !d.tipos.includes('albergue'), { message: 'Los albergues los carga solo la moderación, con la fuente oficial', path: ['tipos'] })
+
+export const votoAyudaSchema = z.object({
+  dispositivo: dispositivoSchema,
+  voto: z.enum(['sigue', 'no_esta']),
+  web: trampa,
+})
+
+export const vehiculoSchema = z.object({
+  dispositivo: dispositivoSchema,
+  tipo: z.enum(TIPOS_VEHICULO),
+  capacidad: texto(60).min(1, 'Contá cuántas personas o cuánta carga lleva'),
+  zona: texto(120).min(3, 'Contá hasta dónde podés ir'),
+  distritos: z.array(z.string().regex(/^07(0[1-9]|[12]\d|30)$/)).min(1, 'Elegí al menos un distrito').max(30),
+  horario: texto(80).min(2, 'Contá en qué horario estás disponible'),
+  contacto: z.enum(['whatsapp', 'llamada']),
+  telefono: telefonoSchema,
+  lat: lat.optional(),
+  lng: lng.optional(),
+  gratis: z.literal(true, { error: 'Para publicar tenés que aceptar que la ayuda es gratuita' }),
+  web: trampa,
+})
+
+export const dispositivoSoloSchema = z.object({ dispositivo: dispositivoSchema, web: trampa })
+
+export const denunciaSchema = z.object({
+  dispositivo: dispositivoSchema,
+  motivo: z.enum(MOTIVOS_DENUNCIA),
+  detalle: texto(140).optional().transform((v) => v || undefined),
+  web: trampa,
+})
+
+export const avisoOficialSchema = z.object({
+  tipo: z.enum(TIPOS_OFICIAL),
+  titulo: texto(120).min(5),
+  detalle: texto(400).optional().transform((v) => v || undefined),
+  fuente: z.enum(FUENTES_OFICIALES),
+  fuenteUrl: z.url({ protocol: /^https?$/, error: 'El enlace a la fuente tiene que empezar con http' }),
+  lat: lat.optional(),
+  lng: lng.optional(),
+  distritoId: z.string().regex(/^07\d{2}$/).optional(),
+  horasVigencia: z.number().int().min(1).max(24 * 14).default(24),
+})
+
+export const albergueSchema = z.object({
+  nombre: texto(80).min(3),
+  lat,
+  lng,
+  detalle: texto(200).optional().transform((v) => v || undefined),
+  fuente: z.enum(FUENTES_OFICIALES),
+  fuenteUrl: z.url({ protocol: /^https?$/ }),
+})

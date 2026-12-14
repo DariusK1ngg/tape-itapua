@@ -1,6 +1,7 @@
 export default defineNuxtConfig({
   compatibilityDate: '2026-12-01',
   devtools: { enabled: false },
+  modules: ['@vite-pwa/nuxt'],
   typescript: { strict: true },
   css: ['~/assets/css/main.css', 'leaflet/dist/leaflet.css'],
 
@@ -15,6 +16,7 @@ export default defineNuxtConfig({
       ],
       link: [
         { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' },
+        { rel: 'apple-touch-icon', href: '/apple-touch-icon-180x180.png' },
         { rel: 'preload', href: '/fonts/switzer-400.woff2', as: 'font', type: 'font/woff2', crossorigin: '' },
         { rel: 'preconnect', href: 'https://tile.openstreetmap.org', crossorigin: '' },
       ],
@@ -42,6 +44,61 @@ export default defineNuxtConfig({
   routeRules: {
     '/geo/**': { headers: { 'cache-control': 'public, max-age=86400, stale-while-revalidate=604800' } },
     '/fonts/**': { headers: { 'cache-control': 'public, max-age=31536000, immutable' } },
+  },
+
+  // Sin conexión: la app abre con lo último que se bajó (página, JS, fuentes, límites y teselas ya vistas)
+  pwa: {
+    registerType: 'autoUpdate',
+    manifest: {
+      name: 'Tape Itapúa',
+      short_name: 'Tape Itapúa',
+      description: 'Rutas, caminos, puentes y barrios de Itapúa en la emergencia, reportado por vecinos.',
+      lang: 'es-PY',
+      theme_color: '#00733A',
+      background_color: '#F3F5F2',
+      display: 'standalone',
+      start_url: '/',
+      icons: [
+        { src: 'pwa-64x64.png', sizes: '64x64', type: 'image/png' },
+        { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' },
+        { src: 'pwa-512x512.png', sizes: '512x512', type: 'image/png' },
+        { src: 'maskable-icon-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+      ],
+    },
+    generateSW: {
+      navigateFallback: null,
+      globPatterns: ['**/*.{js,css,woff2,svg,png,ico}', 'geo/distritos.json'],
+      globIgnores: ['geo/b/**'],
+      runtimeCaching: [
+        {
+          urlPattern: ({ request }) => request.mode === 'navigate',
+          handler: 'NetworkFirst',
+          options: { cacheName: 'paginas', networkTimeoutSeconds: 5, expiration: { maxEntries: 8 } },
+        },
+        {
+          urlPattern: /\/api\/estado/,
+          handler: 'NetworkFirst',
+          options: { cacheName: 'estado', networkTimeoutSeconds: 8, expiration: { maxEntries: 2 } },
+        },
+        {
+          urlPattern: /\/geo\/b\//,
+          handler: 'StaleWhileRevalidate',
+          options: { cacheName: 'barrios', expiration: { maxEntries: 40 } },
+        },
+        {
+          // Teselas ya vistas, hasta 7 días: así el mapa se ve sin señal. Se respeta la caché de OSM.
+          urlPattern: /^https:\/\/(tile\.openstreetmap\.org|[abc]\.tile\.openstreetmap\.fr)\//,
+          handler: 'CacheFirst',
+          options: {
+            cacheName: 'teselas',
+            expiration: { maxEntries: 600, maxAgeSeconds: 7 * 24 * 3600 },
+            cacheableResponse: { statuses: [0, 200] },
+          },
+        },
+      ],
+    },
+    client: { installPrompt: false },
+    devOptions: { enabled: false },
   },
 
   vite: {

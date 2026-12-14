@@ -1,4 +1,4 @@
-import type { TipoRuta } from './constantes'
+import type { TipoAyuda, TipoOficial, TipoRuta, TipoVehiculo } from './constantes'
 import type { DatoHogar } from './reglas'
 
 // Lo que sale en público. Nunca incluye dispositivo, IP, comentario del hogar ni la ubicación exacta.
@@ -39,11 +39,62 @@ export interface RiesgoPublico {
   aVerificar: boolean
 }
 
+export interface AyudaPublica {
+  id: number
+  nombre: string
+  tipos: TipoAyuda[]
+  detalle: string | null
+  horario: string | null
+  lat: number
+  lng: number
+  d: string | null
+  oficial: boolean
+  fuente: string | null
+  fuenteUrl: string | null
+  confirmado: string
+  vence: string
+  confirmaciones: number
+  noEsta: number
+}
+
+// Sin teléfono: se pide aparte, al tocar "contactar"
+export interface VehiculoPublico {
+  id: number
+  tipo: TipoVehiculo
+  capacidad: string
+  zona: string
+  distritos: string[]
+  horario: string
+  contacto: 'whatsapp' | 'llamada'
+  lat: number | null
+  lng: number | null
+  verificado: boolean
+  renovado: string
+  vence: string
+}
+
+export interface OficialPublico {
+  id: number
+  tipo: TipoOficial
+  titulo: string
+  detalle: string | null
+  fuente: string
+  fuenteUrl: string
+  lat: number | null
+  lng: number | null
+  d: string | null
+  creado: string
+  vigenteHasta: string
+}
+
 export interface Estado {
   generado: string
   hogares: HogarPublico[]
   rutas: RutaPublica[]
   riesgo: RiesgoPublico[]
+  ayuda: AyudaPublica[]
+  vehiculos: VehiculoPublico[]
+  oficiales: OficialPublico[]
 }
 
 export const NOMBRE_TIPO_RUTA: Record<TipoRuta, string> = {
@@ -53,3 +104,32 @@ export const NOMBRE_TIPO_RUTA: Record<TipoRuta, string> = {
   arbol: 'Árbol o cable caído',
   tierra: 'Camino de tierra intransitable',
 }
+
+export const NOMBRE_TIPO_AYUDA: Record<TipoAyuda, string> = {
+  albergue: 'Albergue',
+  agua: 'Agua potable',
+  carga: 'Carga de celular',
+  internet: 'Internet',
+  comida: 'Comida',
+  bano: 'Baño',
+  donaciones: 'Recibe donaciones',
+}
+
+export const NOMBRE_TIPO_VEHICULO: Record<TipoVehiculo, string> = {
+  camion: 'Camión o vehículo grande',
+  camioneta: 'Camioneta 4x4',
+  tractor: 'Tractor',
+  lancha: 'Lancha',
+  bote: 'Bote',
+  moto_agua: 'Moto de agua',
+}
+
+export const NOMBRE_TIPO_OFICIAL: Record<TipoOficial, string> = {
+  corte: 'Corte programado',
+  ruta_cerrada: 'Ruta cerrada',
+  ruta_habilitada: 'Ruta habilitada',
+  albergue: 'Albergue oficial',
+  alerta: 'Alerta',
+}
+
+export type Capa = 'todo' | 'rutas' | 'barrios' | 'ayuda' | 'oficial'

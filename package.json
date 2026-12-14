@@ -30,6 +30,7 @@
   },
   "devDependencies": {
     "@types/leaflet": "^1.9.23",
+    "@vite-pwa/assets-generator": "^2.0.0",
     "@vite-pwa/nuxt": "^2.0.5",
     "drizzle-kit": "^0.31.11",
     "lighthouse": "^12.8.2",

@@ -1,0 +1,71 @@
+import { describe, expect, it } from 'vitest'
+import { aplicarVotoAyuda, AYUDA, denunciarVehiculo, HORA, renovarVehiculo, VEHICULO, vehiculoVisible } from '#shared/reglas'
+import { ayudaSchema, telefonoSchema, vehiculoSchema } from '#shared/esquemas'
+
+const t0 = new Date('2026-12-14T15:00:00-03:00')
+const mas = (ms: number) => new Date(t0.getTime() + ms)
+const dispositivo = '3f2b9c1e-7a4d-4e8b-9c2a-1b2c3d4e5f60'
+
+describe('puntos de ayuda', () => {
+  const nuevo = { vence: mas(AYUDA.vidaHoras * HORA), confirmaciones: 0, noEsta: 0, cerrado: false }
+
+  it('una confirmación extiende 48 h desde ese momento', () => {
+    const p = aplicarVotoAyuda(nuevo, 'sigue', mas(40 * HORA))
+    expect(p.vence.getTime()).toBe(mas(88 * HORA).getTime())
+  })
+
+  it('dos "ya no está" sin confirmaciones lo cierran', () => {
+    const p = aplicarVotoAyuda(aplicarVotoAyuda(nuevo, 'no_esta', t0), 'no_esta', t0)
+    expect(p.cerrado).toBe(true)
+  })
+
+  it('con confirmaciones hacen falta más "ya no está"', () => {
+    let p = aplicarVotoAyuda(nuevo, 'sigue', t0)
+    p = aplicarVotoAyuda(aplicarVotoAyuda(p, 'sigue', t0), 'no_esta', t0)
+    p = aplicarVotoAyuda(p, 'no_esta', t0)
+    expect(p.cerrado).toBe(false)
+    p = aplicarVotoAyuda(p, 'no_esta', t0)
+    expect(p.cerrado).toBe(true)
+  })
+
+  it('los vecinos no pueden cargar albergues', () => {
+    const base = { dispositivo, lat: -27.33, lng: -55.87, nombre: 'Parroquia San Roque', tipos: ['agua', 'carga'] }
+    expect(ayudaSchema.safeParse(base).success).toBe(true)
+    expect(ayudaSchema.safeParse({ ...base, tipos: ['albergue'] }).success).toBe(false)
+  })
+})
+
+describe('vehículos', () => {
+  const v = { vence: mas(VEHICULO.vidaHoras * HORA), denuncias: 0, enRevision: false, oculto: false }
+
+  it('vence a las 24 h y se renueva', () => {
+    expect(vehiculoVisible(v, mas(23 * HORA))).toBe(true)
+    expect(vehiculoVisible(v, mas(24 * HORA))).toBe(false)
+    const r = renovarVehiculo(v, mas(20 * HORA))
+    expect(vehiculoVisible(r, mas(30 * HORA))).toBe(true)
+  })
+
+  it('con 3 denuncias queda oculto en revisión', () => {
+    let x = denunciarVehiculo(denunciarVehiculo(v))
+    expect(vehiculoVisible(x, t0)).toBe(true)
+    x = denunciarVehiculo(x)
+    expect(x.enRevision).toBe(true)
+    expect(vehiculoVisible(x, t0)).toBe(false)
+  })
+
+  it('exige aceptar que es gratis y un teléfono válido', () => {
+    const base = {
+      dispositivo, tipo: 'camioneta', capacidad: '5 personas', zona: 'Encarnación y Cambyretá', distritos: ['0701', '0703'],
+      horario: 'De 7 a 19', contacto: 'whatsapp', telefono: '0981 123 456', gratis: true,
+    }
+    expect(vehiculoSchema.safeParse(base).success).toBe(true)
+    expect(vehiculoSchema.safeParse({ ...base, gratis: false }).success).toBe(false)
+    expect(vehiculoSchema.safeParse({ ...base, telefono: '123' }).success).toBe(false)
+    expect(vehiculoSchema.safeParse({ ...base, distritos: ['1101'] }).success).toBe(false)
+  })
+
+  it('normaliza teléfonos con +595 y espacios', () => {
+    expect(telefonoSchema.parse('+595 981 123 456')).toBe('0981123456')
+    expect(telefonoSchema.parse('071 204 600')).toBe('071204600')
+  })
+})

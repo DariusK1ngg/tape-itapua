@@ -1,5 +1,5 @@
 import { createStore, del, entries, set } from 'idb-keyval'
-import type { HogarPublico, RutaPublica } from '#shared/tipos'
+import type { AyudaPublica, HogarPublico, RutaPublica, VehiculoPublico } from '#shared/tipos'
 
 export interface Pendiente {
   id: string
@@ -10,7 +10,7 @@ export interface Pendiente {
 }
 
 export type Resultado =
-  | { tipo: 'enviado'; datos: { hogar?: HogarPublico; ruta?: RutaPublica; unido?: boolean; cerrado?: boolean } }
+  | { tipo: 'enviado'; datos: { hogar?: HogarPublico; ruta?: RutaPublica; ayuda?: AyudaPublica; vehiculo?: VehiculoPublico; unido?: boolean; cerrado?: boolean } }
   | { tipo: 'pendiente' }
   | { tipo: 'error'; mensaje: string }
 
@@ -25,7 +25,7 @@ function esErrorDeRed(e: unknown): boolean {
 
 export function useEnvios() {
   const pendientes = useState<Pendiente[]>('pendientes', () => [])
-  const { sumarHogar, sumarRuta, quitarRuta } = useEstado()
+  const { sumarHogar, sumarRuta, quitarRuta, poner, quitar } = useEstado()
 
   async function refrescar() {
     const lista = await entries<string, Pendiente>(tienda())
@@ -38,6 +38,11 @@ export function useEnvios() {
       if (datos.cerrado) quitarRuta((datos.ruta as RutaPublica).id)
       else sumarRuta(datos.ruta as RutaPublica)
     }
+    if (datos.ayuda) {
+      if (datos.cerrado) quitar('ayuda', (datos.ayuda as AyudaPublica).id)
+      else poner('ayuda', datos.ayuda as AyudaPublica)
+    }
+    if (datos.vehiculo) poner('vehiculos', datos.vehiculo as VehiculoPublico)
   }
 
   async function enviar(url: string, cuerpo: Record<string, unknown>): Promise<Resultado> {
