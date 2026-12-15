@@ -313,9 +313,6 @@ useHead({
           </h1>
           <p v-if="!problemaDatos" class="datos-hora" role="status">{{ horaDatos ? `Datos de ${horaDatos}` : 'Cargando datos…' }}</p>
         </div>
-        <button type="button" class="acerca-boton" aria-label="Qué es Tape Itapúa y cómo funciona" @click="verAcerca = true">
-          <PhInfo :size="22" />
-        </button>
         <button type="button" class="selector" aria-haspopup="dialog" @click="verDistritos = true">
           <span class="selector-texto">{{ distritoActual?.nombre ?? 'Todos los distritos' }}</span>
           <PhCaretDown :size="18" aria-hidden="true" />
@@ -329,18 +326,23 @@ useHead({
         <template v-else-if="conexion === 'error'">No pudimos traer datos nuevos{{ horaDatos ? `. Los que ves son de ${horaDatos}` : '' }}. Reintentando…</template>
         <template v-if="pendientes.length">{{ problemaDatos ? ' · ' : '' }}{{ pendientes.length }} sin enviar</template>
       </div>
-      <Pestanas
-        v-model="capaTexto"
-        class="capas"
-        flotante
-        etiqueta="Qué mostrar en el mapa"
-        :opciones="[
-          { valor: 'todo', texto: 'Todo' },
-          { valor: 'rutas', texto: 'Rutas' },
-          { valor: 'ayuda', texto: 'Ayuda' },
-          { valor: 'oficial', texto: 'Oficial' },
-        ]"
-      />
+      <div class="fila-capas">
+        <Pestanas
+          v-model="capaTexto"
+          class="capas"
+          flotante
+          etiqueta="Qué mostrar en el mapa"
+          :opciones="[
+            { valor: 'todo', texto: 'Todo' },
+            { valor: 'rutas', texto: 'Rutas' },
+            { valor: 'ayuda', texto: 'Ayuda' },
+            { valor: 'oficial', texto: 'Oficial' },
+          ]"
+        />
+        <button type="button" class="acerca-boton" aria-label="Qué es Tape Itapúa y cómo funciona" @click="verAcerca = true">
+          <PhInfo :size="24" />
+        </button>
+      </div>
     </header>
 
     <div v-if="eligiendoEnMapa" class="mira" aria-hidden="true">
@@ -486,10 +488,10 @@ useHead({
 .selector {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   min-height: 48px;
   max-width: 60%;
-  padding: 0 14px;
+  padding: 0 10px 0 12px;
   border-radius: 10px;
   background: var(--fondo-2);
   font-weight: 600;
@@ -513,7 +515,7 @@ useHead({
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 600;
   line-height: 1.2;
   color: var(--tinta-suave);
@@ -531,9 +533,13 @@ useHead({
   color: var(--tinta-suave);
 }
 /* Cinco capas: en pantallas chicas la fila se desliza de costado */
+.fila-capas {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
 .capas {
-  justify-self: start;
-  max-width: 100%;
+  min-width: 0;
   overflow-x: auto;
   scrollbar-width: none;
   border-radius: var(--radio);
@@ -667,7 +673,7 @@ useHead({
   filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 2px #fff);
   pointer-events: none;
 }
-.eligiendo .capas,
+.eligiendo .fila-capas,
 .eligiendo .estado-datos {
   visibility: hidden;
 }
@@ -692,11 +698,13 @@ useHead({
 .acerca-boton {
   display: grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
+  flex: none;
+  width: 52px;
   margin-left: auto;
-  border-radius: 10px;
-  color: var(--tinta-suave);
+  border-radius: var(--radio);
+  background: rgb(255 255 255 / 0.96);
+  box-shadow: var(--sombra-baja);
+  color: var(--tinta);
   transition: background-color var(--t-corta) var(--ease);
 }
 .acerca-boton:hover {
