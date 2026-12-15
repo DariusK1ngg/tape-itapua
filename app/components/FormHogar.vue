@@ -164,6 +164,7 @@ async function mandar() {
       <span class="etiqueta">Algo más <span class="secundario">(opcional)</span></span>
       <textarea v-model="f.comentario" class="campo" rows="2" maxlength="140" placeholder="Ej.: el agua llegó a la vereda en la calle Mallorquín" />
       <span class="contador secundario" aria-live="polite">{{ f.comentario.length }}/140</span>
+      <span class="secundario comentario-aviso">Otros vecinos lo pueden leer en el mapa después de que lo revisa la moderación. No pongas tu número ni tu dirección exacta.</span>
     </label>
 
     <input v-model="web" class="trampa" name="web" tabindex="-1" autocomplete="off" aria-hidden="true">
@@ -184,5 +185,8 @@ async function mandar() {
 }
 .operadoras {
   margin-top: 4px;
+}
+.comentario-aviso {
+  font-size: 14px;
 }
 </style>

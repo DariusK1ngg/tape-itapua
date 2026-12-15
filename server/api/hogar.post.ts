@@ -23,9 +23,10 @@ export default defineEventHandler(async (event) => {
       senal: d.senal,
       operadora: d.operadora,
       comentario: d.comentario ?? null,
+      comentarioEstado: d.comentario ? 'pendiente' : null,
     })
     .returning()
-  const publico = hogarPublico(fila!)
+  const publico = (await hogarVigente(d.dispositivo)) ?? hogarPublico(fila!)
   await avisar(event, 'hogar', publico)
   return { ok: true, hogar: publico }
 })

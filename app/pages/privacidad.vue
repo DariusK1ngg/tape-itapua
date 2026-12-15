@@ -6,7 +6,7 @@ useSeoMeta({
 
 const FILAS = [
   { que: 'Aviso de ruta o camino', guarda: 'Tipo de problema, lugar exacto y comentario', publica: 'Todo, porque es un camino público', dura: '3 horas, más 3 por cada vecino que confirma' },
-  { que: 'Estado de tu casa', guarda: 'Luz, agua, señal y el lugar redondeado a unos 10 m', publica: 'Un punto corrido unos 100 m y el color del barrio. El comentario no se publica', dura: '24 horas en el mapa. El color del barrio usa las últimas 12' },
+  { que: 'Estado de tu casa', guarda: 'Luz, agua, señal, tu comentario y el lugar redondeado a unos 10 m', publica: 'Un punto corrido unos 100 m y el color del barrio. El comentario, solo si lo aprueba la moderación', dura: '24 horas en el mapa. El color del barrio usa las últimas 12' },
   { que: 'Foto de un aviso', guarda: 'La imagen, sin la ubicación ni los datos que agrega el celular', publica: 'Solo después de que la revisa alguien de moderación', dura: 'Se borra al vencer el aviso o a los 7 días' },
   { que: 'Vehículo voluntario', guarda: 'Tipo, zona, horario y tu número', publica: 'El número se muestra solo a quien toca "Contactar", con límite de pedidos', dura: '24 horas, renovable' },
   { que: 'Punto de ayuda', guarda: 'Nombre del lugar, horario y detalle', publica: 'Todo', dura: 'Hasta que vence o los vecinos avisan que ya no está' },

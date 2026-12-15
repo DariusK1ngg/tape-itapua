@@ -21,6 +21,7 @@ const emit = defineEmits<{
   ayuda: [id: number]
   vehiculo: [id: number]
   oficial: [id: number]
+  hogar: [id: number]
   zona: [z: { tipo: 'barrio' | 'distrito'; id: string; nombre: string }]
   mueve: [centro: { lat: number; lng: number; zoom: number; distritoId: string | null }]
   listo: []
@@ -205,13 +206,23 @@ function pintarRiesgo(puntos: RiesgoPublico[]) {
 }
 
 const puntosHogar = new Map<number, Leaflet.CircleMarker>()
+// Las casas con comentario llevan borde oscuro: se ve de lejos dónde alguien contó algo
+const estiloHogar = (h: HogarPublico): Leaflet.CircleMarkerOptions => h.comentario
+  ? { radius: 7, weight: 2.5, color: '#13241a', fillColor: colorHogar(h), fillOpacity: 0.95 }
+  : { radius: 6, weight: 2, color: '#ffffff', fillColor: colorHogar(h), fillOpacity: 0.95 }
+
 function pintarHogares(lista: HogarPublico[]) {
   const vistos = new Set<number>()
   for (const h of lista) {
     vistos.add(h.id)
-    if (puntosHogar.has(h.id)) continue
-    const p = L.circleMarker([h.lat, h.lng], {
-      radius: 6, weight: 2, color: '#ffffff', fillColor: colorHogar(h), fillOpacity: 0.95, interactive: false,
+    const hay = puntosHogar.get(h.id)
+    if (hay) {
+      hay.setStyle(estiloHogar(h)).setRadius(estiloHogar(h).radius!)
+      continue
+    }
+    const p = L.circleMarker([h.lat, h.lng], estiloHogar(h)).on('click', (e) => {
+      L.DomEvent.stopPropagation(e)
+      emit('hogar', h.id)
     })
     p.addTo(hogares)
     puntosHogar.set(h.id, p)
@@ -380,6 +391,8 @@ onMounted(async () => {
     zoomControl: false,
     // Un solo lienzo para todo: si hay dos, el de arriba se come los toques del de abajo
     preferCanvas: true,
+    // Margen extra para acertarle con el dedo a los puntos de las casas
+    renderer: L.canvas({ tolerance: L.Browser.touch ? 10 : 3 }),
     minZoom: 7,
     maxZoom: 18,
     maxBounds: L.latLngBounds([-27.9, -57.1], [-25.7, -54.2]),

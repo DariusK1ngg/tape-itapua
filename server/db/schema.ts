@@ -10,6 +10,8 @@ export const operadoraEnum = pgEnum('operadora', ['Tigo', 'Personal', 'Claro'])
 export const tipoRutaEnum = pgEnum('tipo_ruta', ['agua', 'cortado', 'puente', 'arbol', 'tierra'])
 export const votoEnum = pgEnum('voto_ruta', ['sigue', 'libre'])
 export const rolEnum = pgEnum('rol', ['moderador', 'admin'])
+// Revisión de fotos y de comentarios de hogares
+export const estadoFotoEnum = pgEnum('estado_foto', ['pendiente', 'aprobada', 'rechazada'])
 
 const ahora = () => timestamp({ withTimezone: true }).notNull().defaultNow()
 
@@ -30,6 +32,8 @@ export const reportesHogar = pgTable('reportes_hogar', {
   senal: senalEnum().notNull(),
   operadora: operadoraEnum().notNull(),
   comentario: varchar({ length: 140 }),
+  // Null si no hay comentario. Sale en el mapa solo después de que la moderación lo aprueba.
+  comentarioEstado: estadoFotoEnum(),
   origen: varchar({ length: 16 }).notNull().default('formulario'),
   oculto: boolean().notNull().default(false),
 }, (t) => [
@@ -195,7 +199,6 @@ export const avisosOficiales = pgTable('avisos_oficiales', {
 })
 
 export const objetoFotoEnum = pgEnum('objeto_foto', ['ruta', 'hogar', 'ayuda', 'vehiculo'])
-export const estadoFotoEnum = pgEnum('estado_foto', ['pendiente', 'aprobada', 'rechazada'])
 
 // Fotos de los vecinos. El archivo vive en Supabase Storage (bucket privado "fotos") y solo se muestra aprobada.
 export const fotos = pgTable('fotos', {

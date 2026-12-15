@@ -27,7 +27,7 @@ export default defineEventHandler(async (event) => {
       operadora: nuevo.operadora, origen: d.cambio,
     })
     .returning()
-  const publico = hogarPublico(fila!)
+  const publico = (await hogarVigente(d.dispositivo)) ?? hogarPublico(fila!)
   await avisar(event, 'hogar', publico)
   return { ok: true, hogar: publico }
 })

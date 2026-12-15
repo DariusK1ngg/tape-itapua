@@ -17,6 +17,7 @@ const fila = {
   senal: 'sin' as const,
   operadora: 'Tigo' as const,
   comentario: 'Mi número es 0981 123 456',
+  comentarioEstado: 'pendiente' as const,
   origen: 'formulario',
   oculto: false,
 }
@@ -25,7 +26,7 @@ describe('datos públicos de hogares', () => {
   const p = hogarPublico(fila)
   const json = JSON.stringify(p)
 
-  it('no incluye dispositivo, IP ni comentario', () => {
+  it('no incluye dispositivo, IP ni el comentario sin aprobar', () => {
     expect(json).not.toContain('secreto-dispositivo')
     expect(json).not.toContain('hash-de-ip')
     expect(json).not.toContain('0981')
@@ -35,6 +36,12 @@ describe('datos públicos de hogares', () => {
   it('redondea la ubicación', () => {
     expect(p.lat).toBe(-27.337)
     expect(p.lng).toBe(-55.866)
+  })
+
+  it('muestra solo el comentario aprobado que se le pasa', () => {
+    const conComentario = hogarPublico(fila, 'El camino está intransitable')
+    expect(conComentario.comentario).toBe('El camino está intransitable')
+    expect(JSON.stringify(conComentario)).not.toContain('0981')
   })
 })
 

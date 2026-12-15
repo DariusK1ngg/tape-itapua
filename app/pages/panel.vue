@@ -25,6 +25,7 @@ interface HogarMod {
   id: number; creado: string; lat: number; lng: number; distritoId: string | null; barrioId: string | null
   luz: boolean; luzDesde: string | null; agua: 'si' | 'poca' | 'no'; aguaCasa: 'no' | 'calle' | 'adentro'
   senal: 'buena' | 'intermitente' | 'sin'; operadora: (typeof OPERADORAS)[number]; comentario: string | null
+  comentarioEstado: 'pendiente' | 'aprobada' | 'rechazada' | null
 }
 interface Cola {
   revision: VehiculoMod[]
@@ -47,7 +48,7 @@ interface FotoMod {
   id: number; objeto: 'ruta' | 'hogar' | 'ayuda' | 'vehiculo'; objetoId: number; estado: 'pendiente' | 'aprobada'; creado: string
   distritoId: string | null; detalle: string | null; url: string | null
 }
-type Objeto = 'vehiculo' | 'ruta' | 'ayuda' | 'hogar' | 'riesgo' | 'oficial' | 'foto'
+type Objeto = 'vehiculo' | 'ruta' | 'ayuda' | 'hogar' | 'riesgo' | 'oficial' | 'foto' | 'comentario'
 const SECCIONES = ['revisar', 'publicar', 'mapa', 'registro'] as const
 const CAPAS = ['rutas', 'ayuda', 'vehiculos', 'hogares', 'oficiales', 'riesgo', 'fotos'] as const
 type Seccion = (typeof SECCIONES)[number]
@@ -123,16 +124,19 @@ const denuncias = computed(() => (cola.value?.revision ?? []).filter((v) => !ocu
 const sinVerificar = computed(() => (cola.value?.sinVerificar ?? []).filter((v) => !ocultos.has(clave('vehiculo', v.id)) && !resueltos.has(clave('vehiculo', v.id))))
 const riesgoPendiente = computed(() => (cola.value?.riesgo ?? []).filter((p) => p.aVerificar && !ocultos.has(clave('riesgo', p.id)) && !resueltos.has(clave('riesgo', p.id))))
 const fotosPendientes = computed(() => (cola.value?.fotos ?? []).filter((f) => f.estado === 'pendiente' && !ocultos.has(clave('foto', f.id)) && !resueltos.has(clave('foto', f.id))))
-const pendientes = computed(() => fotosPendientes.value.length + denuncias.value.length + sinVerificar.value.length + riesgoPendiente.value.length)
+const comentariosPendientes = computed(() => (cola.value?.hogares ?? []).filter((h) => h.comentario && h.comentarioEstado === 'pendiente' && !ocultos.has(clave('hogar', h.id)) && !ocultos.has(clave('comentario', h.id)) && !resueltos.has(clave('comentario', h.id))))
+const pendientes = computed(() => fotosPendientes.value.length + comentariosPendientes.value.length + denuncias.value.length + sinVerificar.value.length + riesgoPendiente.value.length)
 
 type ItemRevisar =
   | { tipo: 'foto'; key: string; dato: FotoMod }
+  | { tipo: 'comentario'; key: string; dato: HogarMod }
   | { tipo: 'denuncia'; key: string; dato: VehiculoMod }
   | { tipo: 'vehiculo'; key: string; dato: VehiculoMod }
   | { tipo: 'riesgo'; key: string; dato: Cola['riesgo'][number] }
 
 const pendientesLista = computed<ItemRevisar[]>(() => [
   ...fotosPendientes.value.map((dato) => ({ tipo: 'foto' as const, key: `f${dato.id}`, dato })),
+  ...comentariosPendientes.value.map((dato) => ({ tipo: 'comentario' as const, key: `c${dato.id}`, dato })),
   ...denuncias.value.map((dato) => ({ tipo: 'denuncia' as const, key: `d${dato.id}`, dato })),
   ...sinVerificar.value.map((dato) => ({ tipo: 'vehiculo' as const, key: `v${dato.id}`, dato })),
   ...riesgoPendiente.value.map((dato) => ({ tipo: 'riesgo' as const, key: `r${dato.id}`, dato })),
@@ -411,6 +415,8 @@ async function guardarClave() {
   }
 }
 
+const ESTADO_COMENTARIO = { pendiente: 'sin revisar', aprobada: 'se ve en el mapa', rechazada: 'rechazado' } as const
+
 const TEXTO_HECHO: Record<string, string> = {
   ocultar: 'Oculto del mapa.', restaurar: 'Publicado de nuevo.', verificar: 'Vehículo verificado.', confirmar: 'Ubicación confirmada.',
   aprobar: 'Foto publicada.',
@@ -430,6 +436,13 @@ async function accion(objeto: Objeto, id: number, que: 'ocultar' | 'restaurar' |
         resueltos.delete(k)
       }
       return avisar(que === 'aprobar' ? 'Foto publicada.' : 'Foto borrada.')
+    }
+    // El reporte del hogar sigue en el mapa; solo cambia si se ve el comentario
+    if (objeto === 'comentario') {
+      const h = cola.value?.hogares.find((x) => x.id === id)
+      if (h) h.comentarioEstado = que === 'aprobar' ? 'aprobada' : 'rechazada'
+      ocultos.delete(k)
+      return avisar(que === 'aprobar' ? 'Comentario publicado.' : 'Comentario sacado del mapa.')
     }
     if (objeto === 'vehiculo' && que === 'verificar') {
       const v = cola.value?.vehiculos.find((x) => x.id === id)
@@ -522,7 +535,7 @@ const VERBO: Record<string, string> = {
 }
 const COSA: Record<string, string> = {
   foto: 'la foto', vehiculo: 'el vehículo', ruta: 'el aviso de ruta', ayuda: 'el punto de ayuda', hogar: 'el reporte de hogar',
-  riesgo: 'el punto de riesgo', oficial: 'el aviso oficial', albergue: 'el albergue',
+  riesgo: 'el punto de riesgo', oficial: 'el aviso oficial', albergue: 'el albergue', comentario: 'el comentario de un hogar',
 }
 const hora = (f: string) => new Date(f).toLocaleString('es-PY', { dateStyle: 'short', timeStyle: 'short' })
 
@@ -840,7 +853,7 @@ onMounted(async () => {
             </button>
           </div>
           <p v-if="cola && !pendientes" class="panel-vacio">
-            Nada pendiente. Acá aparecen las fotos que mandan los vecinos, los vehículos que se ofrecen, los que reciben denuncias y los puntos de riesgo sin confirmar.
+            Nada pendiente. Acá aparecen las fotos y los comentarios que mandan los vecinos, los vehículos que se ofrecen, los que reciben denuncias y los puntos de riesgo sin confirmar.
           </p>
           <TransitionGroup tag="div" name="lista" class="panel-tarjetas">
             <template v-for="item in revisarPagina" :key="item.key">
@@ -854,6 +867,17 @@ onMounted(async () => {
                 <div class="panel-botones">
                   <button type="button" class="btn btn-suave" @click="accion('foto', item.dato.id, 'ocultar')">Rechazar</button>
                   <button type="button" class="btn btn-tinta" @click="accion('foto', item.dato.id, 'aprobar')">Publicar</button>
+                </div>
+              </article>
+              <article v-else-if="item.tipo === 'comentario'" class="panel-tarjeta">
+                <p class="panel-tipo">Comentario de un hogar · {{ nombreDistrito(item.dato.distritoId) }} · {{ haceTexto(item.dato.creado, ahora) }}</p>
+                <h2>“{{ item.dato.comentario }}”</h2>
+                <p class="secundario">{{ resumenHogar(item.dato) }}</p>
+                <p class="secundario">Si trae teléfono, apellido o dirección exacta, editalo antes de publicar. Rechazá insultos o cosas que no tengan que ver.</p>
+                <div class="panel-botones tres">
+                  <button type="button" class="btn btn-suave" @click="abrirEdicion({ objeto: 'hogar', id: item.dato.id, luz: item.dato.luz, luzDesde: item.dato.luzDesde, agua: item.dato.agua, aguaCasa: item.dato.aguaCasa, senal: item.dato.senal, operadora: item.dato.operadora, comentario: item.dato.comentario })">Editar</button>
+                  <button type="button" class="btn btn-suave" @click="accion('comentario', item.dato.id, 'ocultar')">Rechazar</button>
+                  <button type="button" class="btn btn-tinta" @click="accion('comentario', item.dato.id, 'aprobar')">Publicar</button>
                 </div>
               </article>
               <article v-else-if="item.tipo === 'denuncia'" class="panel-tarjeta alerta">
@@ -1035,7 +1059,7 @@ onMounted(async () => {
                 <div class="panel-fila-texto">
                   <strong>{{ nombreDistrito(h.distritoId) }} · {{ haceTexto(h.creado, ahora) }}</strong>
                   <span>{{ resumenHogar(h) }}</span>
-                  <span v-if="h.comentario" class="secundario">“{{ h.comentario }}”</span>
+                  <span v-if="h.comentario" class="secundario">“{{ h.comentario }}” · {{ ESTADO_COMENTARIO[h.comentarioEstado ?? 'pendiente'] }}</span>
                 </div>
                 <div class="panel-fila-acciones">
                   <NuxtLink :to="enMapa(h.lat, h.lng)!" target="_blank" class="btn btn-suave">Ver</NuxtLink>

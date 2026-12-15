@@ -12,7 +12,8 @@ type FilaAyuda = typeof puntosAyuda.$inferSelect
 type FilaVehiculo = typeof vehiculos.$inferSelect
 type FilaOficial = typeof avisosOficiales.$inferSelect
 
-export function hogarPublico(r: FilaHogar): HogarPublico {
+// `comentario` va solo si lo aprobó la moderación: la fila trae el comentario sin revisar y nunca se copia de ahí
+export function hogarPublico(r: FilaHogar, comentario?: string | null): HogarPublico {
   return {
     id: Number(r.id),
     t: fecha(r.creado).toISOString(),
@@ -26,7 +27,28 @@ export function hogarPublico(r: FilaHogar): HogarPublico {
     aguaCasa: r.aguaCasa,
     senal: r.senal,
     op: r.operadora,
+    ...(comentario ? { comentario } : {}),
   }
+}
+
+// Último comentario aprobado del mismo celular en las últimas 24 h: así un "volvió la luz" no borra lo que contó antes
+// La consulta de afuera tiene que llamar `h` a reportes_hogar
+const comentarioAprobado = (sql: ReturnType<typeof usarDb>['sql']) => sql`(
+  select c.comentario from reportes_hogar c
+  where c.dispositivo = h.dispositivo and c.comentario_estado = 'aprobada' and not c.oculto
+    and c.creado > now() - interval '24 hours'
+  order by c.creado desc limit 1)`
+
+// Cómo se ve ahora en el mapa la casa de un celular, para avisar por Realtime
+export async function hogarVigente(dispositivo: string): Promise<HogarPublico | null> {
+  const { sql } = usarDb()
+  const [h] = await sql<(FilaHogar & { comentarioPublico: string | null })[]>`
+    select h.id, h.creado, h.lat, h.lng, h.distrito_id as "distritoId", h.barrio_id as "barrioId", h.luz, h.luz_desde as "luzDesde",
+      h.agua, h.agua_casa as "aguaCasa", h.senal, h.operadora, ${comentarioAprobado(sql)} as "comentarioPublico"
+    from reportes_hogar h
+    where h.dispositivo = ${dispositivo} and h.creado > now() - interval '24 hours' and not h.oculto
+    order by h.creado desc limit 1`
+  return h ? hogarPublico(h, h.comentarioPublico) : null
 }
 
 export function rutaPublica(r: FilaRuta): RutaPublica {
@@ -114,11 +136,14 @@ export async function leerEstado(): Promise<Estado> {
   const [fila] = await sql<{ e: Record<string, unknown[]> }[]>`
     select json_build_object(
       'hogares', coalesce((select json_agg(x) from (
-        select distinct on (dispositivo) id, creado, lat, lng, distrito_id as "distritoId", barrio_id as "barrioId", luz,
-          luz_desde as "luzDesde", agua, agua_casa as "aguaCasa", senal, operadora
-        from reportes_hogar
-        where creado > now() - interval '24 hours' and not oculto
-        order by dispositivo, creado desc) x), '[]'),
+        select h.id, h.creado, h.lat, h.lng, h."distritoId", h."barrioId", h.luz, h."luzDesde", h.agua, h."aguaCasa", h.senal, h.operadora,
+          ${comentarioAprobado(sql)} as "comentarioPublico"
+        from (
+          select distinct on (dispositivo) id, dispositivo, creado, lat, lng, distrito_id as "distritoId", barrio_id as "barrioId", luz,
+            luz_desde as "luzDesde", agua, agua_casa as "aguaCasa", senal, operadora
+          from reportes_hogar
+          where creado > now() - interval '24 hours' and not oculto
+          order by dispositivo, creado desc) h) x), '[]'),
       'rutas', coalesce((select json_agg(x) from (
         select id, tipo, lat, lng, distrito_id as "distritoId", comentario, creado, actualizado, vence,
           confirmaciones, libres, riesgo_id as "riesgoId"
@@ -154,7 +179,7 @@ export async function leerEstado(): Promise<Estado> {
   type Riesgo = { id: number; nombre: string; detalle: string; lat: number; lng: number; distritoId: string; ruta: string | null; aVerificar: boolean }
   return {
     generado: new Date().toISOString(),
-    hogares: (e.hogares as FilaHogar[]).map(hogarPublico),
+    hogares: (e.hogares as (FilaHogar & { comentarioPublico: string | null })[]).map((h) => hogarPublico(h, h.comentarioPublico)),
     rutas: (e.rutas as FilaRuta[]).map(rutaPublica),
     riesgo: (e.riesgo as Riesgo[]).map(
       (p): RiesgoPublico => ({ id: p.id, nombre: p.nombre, detalle: p.detalle, lat: p.lat, lng: p.lng, d: p.distritoId, ruta: p.ruta, aVerificar: p.aVerificar }),

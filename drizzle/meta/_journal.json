@@ -57,6 +57,13 @@
       "when": 1797270708882,
       "tag": "0007_fotos_seguridad",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797352348094,
+      "tag": "0008_comentarios_hogar",
+      "breakpoints": true
     }
   ]
 }

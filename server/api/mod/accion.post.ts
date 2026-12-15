@@ -1,7 +1,7 @@
 import type { H3Event } from 'h3'
 import { accionModSchema } from '#shared/esquemas'
 import type { Moderador } from '../../utils/moderacion'
-import { ayudaPublica, hogarPublico, oficialPublico, rutaPublica, vehiculoPublico } from '../../utils/publico'
+import { ayudaPublica, hogarPublico, hogarVigente, oficialPublico, rutaPublica, vehiculoPublico } from '../../utils/publico'
 
 const TABLA = {
   vehiculo: 'vehiculos',
@@ -36,6 +36,22 @@ async function accionFoto(event: H3Event, m: Moderador, id: number, accion: stri
   if (f.antes === 'aprobada') await avisar(event, 'foto_fin', { id })
 }
 
+// Comentario de un hogar (el id es el del reporte): aprobar lo muestra al tocar la casa; ocultar lo saca y el reporte sigue
+async function accionComentario(event: H3Event, m: Moderador, id: number, accion: string) {
+  if (accion !== 'aprobar' && accion !== 'ocultar') throw createError({ statusCode: 400, statusMessage: 'Esa acción no corresponde a un comentario' })
+  const { sql } = usarDb()
+  const nuevo = accion === 'aprobar' ? 'aprobada' : 'rechazada'
+  const [c] = await sql<{ dispositivo: string; antes: string }[]>`
+    update reportes_hogar set comentario_estado = ${nuevo}
+    from (select id, comentario_estado as antes from reportes_hogar where id = ${id}) a
+    where reportes_hogar.id = a.id and reportes_hogar.comentario is not null and reportes_hogar.comentario_estado <> ${nuevo}
+    returning reportes_hogar.dispositivo, a.antes`
+  if (!c) throw createError({ statusCode: 404, statusMessage: 'Ese comentario ya fue revisado' })
+  await registrar(m, accion === 'aprobar' ? 'aprobar' : c.antes === 'aprobada' ? 'quitar' : 'rechazar', 'comentario', id)
+  const h = await hogarVigente(c.dispositivo)
+  if (h) await avisar(event, 'hogar', h)
+}
+
 async function avisarRestaurado(event: H3Event, objeto: Exclude<keyof typeof TABLA, 'foto'>, id: number) {
   const { db } = usarDb()
   const { eq } = await import('drizzle-orm')
@@ -50,7 +66,7 @@ async function avisarRestaurado(event: H3Event, objeto: Exclude<keyof typeof TAB
     if (v) await avisar(event, 'vehiculo', vehiculoPublico(v))
   } else if (objeto === 'hogar') {
     const [h] = await db.select().from(schema.reportesHogar).where(eq(schema.reportesHogar.id, id))
-    if (h) await avisar(event, 'hogar', hogarPublico(h))
+    if (h) await avisar(event, 'hogar', (await hogarVigente(h.dispositivo)) ?? hogarPublico(h))
   } else if (objeto === 'oficial') {
     const [o] = await db.select().from(schema.avisosOficiales).where(eq(schema.avisosOficiales.id, id))
     if (o) await avisar(event, 'oficial', oficialPublico(o))
@@ -67,6 +83,10 @@ export default defineEventHandler(async (event) => {
   const d = r.data
   if (d.objeto === 'foto') {
     await accionFoto(event, m, d.id, d.accion)
+    return { ok: true }
+  }
+  if (d.objeto === 'comentario') {
+    await accionComentario(event, m, d.id, d.accion)
     return { ok: true }
   }
   const { sql } = usarDb()

@@ -1,7 +1,7 @@
 import type { TipoAyuda, TipoOficial, TipoRuta, TipoVehiculo } from './constantes'
 import type { DatoHogar } from './reglas'
 
-// Lo que sale en público. Nunca incluye dispositivo, IP, comentario del hogar ni la ubicación exacta.
+// Lo que sale en público. Nunca incluye dispositivo, IP ni la ubicación exacta. El comentario, solo aprobado por la moderación.
 export interface HogarPublico extends DatoHogar {
   id: number
   t: string
@@ -11,6 +11,7 @@ export interface HogarPublico extends DatoHogar {
   b: string | null
   op: string
   luzDesde: string | null
+  comentario?: string
 }
 
 export interface RutaPublica {

@@ -7,7 +7,7 @@ import { COLOR_SEMAFORO, semaforoPorZona, VENTANA_HORAS } from '~/utils/semaforo
 
 const abierto = defineModel<boolean>('abierto', { required: true })
 const props = defineProps<{ zona: { tipo: 'barrio' | 'distrito'; id: string; nombre: string } | null; hogares: HogarPublico[] }>()
-const emit = defineEmits<{ reportar: [] }>()
+const emit = defineEmits<{ reportar: []; hogar: [id: number] }>()
 const ahora = useAhora()
 const verCalculo = ref(false)
 const { estado } = useEstado()
@@ -39,6 +39,13 @@ const fotos = useFotos('hogar', () => {
   const campo = z.tipo === 'barrio' ? 'b' : 'd'
   return props.hogares.filter((h) => h[campo] === z.id).map((h) => h.id)
 })
+// Comentarios aprobados por la moderación, el más nuevo primero
+const comentarios = computed(() => {
+  const z = props.zona
+  if (!z) return []
+  const campo = z.tipo === 'barrio' ? 'b' : 'd'
+  return props.hogares.filter((h) => h[campo] === z.id && h.comentario).sort((a, b) => b.t.localeCompare(a.t))
+})
 const distrito = computed(() => (props.zona?.tipo === 'barrio' ? distritoPorId(props.zona.id.slice(0, 4))?.nombre : null))
 
 const TEXTO = {
@@ -67,6 +74,11 @@ const TEXTO = {
         <BarraPorcentaje etiqueta="Sin agua de la canilla" :valor="resultado.sinAgua" color="#13241a" />
         <BarraPorcentaje etiqueta="Con agua de la inundación" :valor="resultado.aguaCasa" color="#13241a" />
         <BarraPorcentaje etiqueta="Con problemas de señal" :valor="resultado.senalMala" color="#13241a" />
+      </div>
+
+      <div v-if="comentarios.length" class="zona-comentarios">
+        <p class="etiqueta">{{ comentarios.length === 1 ? 'Lo que cuenta una familia' : `Lo que cuentan ${comentarios.length} familias` }}</p>
+        <ListaComentarios :hogares="comentarios" :con-lugar="zona.tipo === 'distrito'" @elegir="emit('hogar', $event)" />
       </div>
 
       <FotosAviso :ids="fotos" :titulo="zona.nombre" />
@@ -116,6 +128,9 @@ const TEXTO = {
 .zona-barras {
   display: grid;
   gap: 14px;
+}
+.zona-comentarios .etiqueta {
+  margin-bottom: 8px;
 }
 .zona-calculo-btn {
   display: flex;

@@ -153,7 +153,7 @@ const idMod = z.coerce.number().int().positive()
 const opcional = (max: number) => z.string().trim().max(max, `Máximo ${max} caracteres`).nullish().transform((v) => (v ? v : null))
 
 export const accionModSchema = z.object({
-  objeto: z.enum(['vehiculo', 'ruta', 'ayuda', 'hogar', 'riesgo', 'oficial', 'foto']),
+  objeto: z.enum(['vehiculo', 'ruta', 'ayuda', 'hogar', 'riesgo', 'oficial', 'foto', 'comentario']),
   id: idMod,
   accion: z.enum(['ocultar', 'restaurar', 'verificar', 'confirmar', 'aprobar']),
   detalle: z.string().trim().max(200).optional(),

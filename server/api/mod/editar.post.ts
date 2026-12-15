@@ -1,6 +1,6 @@
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { editarModSchema } from '#shared/esquemas'
-import { ayudaPublica, hogarPublico, oficialPublico, rutaPublica, vehiculoPublico } from '../../utils/publico'
+import { ayudaPublica, hogarPublico, hogarVigente, oficialPublico, rutaPublica, vehiculoPublico } from '../../utils/publico'
 
 export default defineEventHandler(async (event) => {
   const m = await requerirModerador(event)
@@ -74,12 +74,14 @@ export default defineEventHandler(async (event) => {
         senal: d.senal,
         operadora: d.operadora,
         comentario: d.comentario,
+        // Editar no publica: un comentario sin revisar sigue esperando a que lo aprueben
+        comentarioEstado: d.comentario ? sql`coalesce(${schema.reportesHogar.comentarioEstado}, 'pendiente')` : null,
       })
       .where(eq(schema.reportesHogar.id, d.id))
       .returning()
     if (!fila) throw createError({ statusCode: 404, statusMessage: 'No se encontró el reporte de hogar' })
     await registrar(m, 'editar', 'hogar', d.id)
-    await avisar(event, 'hogar', hogarPublico(fila))
+    await avisar(event, 'hogar', (await hogarVigente(fila.dispositivo)) ?? hogarPublico(fila))
     return {
       ok: true,
       item: {
@@ -91,6 +93,7 @@ export default defineEventHandler(async (event) => {
         senal: fila.senal,
         operadora: fila.operadora,
         comentario: fila.comentario,
+        comentarioEstado: fila.comentarioEstado,
       },
     }
   }

@@ -41,12 +41,15 @@ const vehiculoId = ref<number | null>(null)
 const verVehiculos = ref(false)
 const oficialId = ref<number | null>(null)
 const verOficial = ref(false)
+const hogarId = ref<number | null>(null)
+const verComentarios = ref(false)
+const verHogar = ref(false)
 const aviso = useState<string | null>('aviso', () => null)
 
 // Cada hoja se descarga la primera vez que se abre; así la carga inicial queda liviana en 3G
 const montadas = reactive({
   reportar: false, distritos: false, emergencia: false, tramos: false, ruta: false, riesgo: false, acerca: false,
-  zona: false, ayuda: false, vehiculos: false, oficial: false,
+  zona: false, ayuda: false, vehiculos: false, oficial: false, hogar: false, comentarios: false,
 })
 watchEffect(() => {
   if (reportarAbierto.value) montadas.reportar = true
@@ -60,17 +63,24 @@ watchEffect(() => {
   if (verAyuda.value) montadas.ayuda = true
   if (verVehiculos.value) montadas.vehiculos = true
   if (verOficial.value) montadas.oficial = true
+  if (verHogar.value) montadas.hogar = true
+  if (verComentarios.value) montadas.comentarios = true
 })
 
 const rutas = computed(() => estado.value?.rutas ?? [])
 const rutaElegida = computed(() => rutas.value.find((r) => r.id === rutaId.value) ?? null)
 const riesgoElegido = computed(() => estado.value?.riesgo.find((r) => r.id === riesgoId.value) ?? null)
+const hogarElegido = computed(() => estado.value?.hogares.find((h) => h.id === hogarId.value) ?? null)
 const ayudaElegida = computed(() => estado.value?.ayuda?.find((a) => a.id === ayudaId.value) ?? null)
 const ayudaDistrito = computed(() => enDistrito(estado.value?.ayuda ?? [], (a) => a.d === distritoActual.value?.id))
 const vehiculos = computed(() => estado.value?.vehiculos ?? [])
 const vehiculosDistrito = computed(() => enDistrito(vehiculos.value, (v) => v.distritos.includes(distritoActual.value?.id ?? '')))
 const oficiales = computed(() => estado.value?.oficiales ?? [])
 const rutasDistrito = computed(() => enDistrito(rutas.value, (r) => r.d === distritoActual.value?.id))
+// Casas con comentario aprobado en el distrito que se mira (o en todo Itapúa), la más nueva primero
+const comentariosLugar = computed(() =>
+  enDistrito(estado.value?.hogares ?? [], (h) => h.d === distritoActual.value?.id).filter((h) => h.comentario).sort((a, b) => b.t.localeCompare(a.t)),
+)
 const conteoPorDistrito = computed(() => {
   const c: Record<string, number> = {}
   for (const r of rutas.value) if (r.d) c[r.d] = (c[r.d] ?? 0) + 1
@@ -98,6 +108,23 @@ function abrirRiesgo(id: number) {
 function abrirZona(z: { tipo: 'barrio' | 'distrito'; id: string; nombre: string }) {
   zona.value = z
   verZona.value = true
+}
+function abrirHogar(id: number) {
+  hogarId.value = id
+  verHogar.value = true
+}
+// Desde una lista: cierra la lista, lleva el mapa hasta la casa y abre su hoja
+async function irAHogar(id: number) {
+  verZona.value = false
+  verComentarios.value = false
+  abrirHogar(id)
+  await nextTick()
+  const h = estado.value?.hogares.find((x) => x.id === id)
+  if (h) mapa.value?.irAVisible(h.lat, h.lng, 17)
+}
+function zonaDesdeHogar(z: { tipo: 'barrio' | 'distrito'; id: string; nombre: string }) {
+  verHogar.value = false
+  abrirZona(z)
 }
 function abrirAyuda(id: number) {
   ayudaId.value = id
@@ -268,6 +295,7 @@ useHead({
         @ayuda="abrirAyuda"
         @vehiculo="abrirVehiculos"
         @oficial="abrirOficial"
+        @hogar="abrirHogar"
         @zona="abrirZona"
         @listo="abrirDesdeEnlace"
         @mueve="alMover"
@@ -322,6 +350,15 @@ useHead({
 
     <footer class="abajo">
       <template v-if="!eligiendoEnMapa">
+        <Transition name="aparece">
+          <button v-if="capa === 'todo' && comentariosLugar.length" type="button" class="comentarios-acceso" @click="verComentarios = true">
+            <span class="punto-comentario" aria-hidden="true" />
+            <span>
+              <strong>{{ comentariosLugar.length === 1 ? 'Una familia dejó un comentario' : `${comentariosLugar.length} familias dejaron un comentario` }}</strong>
+              <span class="secundario"> · leer</span>
+            </span>
+          </button>
+        </Transition>
         <button type="button" class="tramos-resumen" @click="abrirResumen">
           <template v-if="!estado && conexion === 'cargando'">
             <span class="tramos-carga" aria-hidden="true" />
@@ -390,7 +427,9 @@ useHead({
     <LazyHojaRuta v-if="montadas.ruta" v-model:abierto="verRuta" :ruta="rutaElegida" />
     <LazyHojaRiesgo v-if="montadas.riesgo" v-model:abierto="verRiesgo" :punto="riesgoElegido" :rutas="rutas" @avisar="avisarEnRiesgo" @ruta="abrirRuta" />
     <LazyHojaAcerca v-if="montadas.acerca" v-model:abierto="verAcerca" :distrito-id="distritoActual?.id" @actualizar="traer" />
-    <LazyHojaZona v-if="montadas.zona" v-model:abierto="verZona" :zona="zona" :hogares="estado?.hogares ?? []" @reportar="reportarDesdeZona" />
+    <LazyHojaHogar v-if="montadas.hogar" v-model:abierto="verHogar" :hogar="hogarElegido" @zona="zonaDesdeHogar" />
+    <LazyHojaComentarios v-if="montadas.comentarios" v-model:abierto="verComentarios" :hogares="comentariosLugar" :lugar="nombreLugar" @hogar="irAHogar" />
+    <LazyHojaZona v-if="montadas.zona" v-model:abierto="verZona" :zona="zona" :hogares="estado?.hogares ?? []" @reportar="reportarDesdeZona" @hogar="irAHogar" />
     <LazyHojaAyuda v-if="montadas.ayuda" v-model:abierto="verAyuda" :punto="ayudaElegida" />
     <LazyHojaVehiculos v-if="montadas.vehiculos" v-model:abierto="verVehiculos" :vehiculos="vehiculos" :distrito-id="distritoActual?.id" :elegido="vehiculoId" @ofrecer="ofrecerVehiculo" />
     <LazyHojaOficial v-if="montadas.oficial" v-model:abierto="verOficial" :avisos="oficiales" :elegido="oficialId" :distrito-id="distritoActual?.id" />
@@ -493,6 +532,24 @@ useHead({
   bottom: calc(var(--abajo) + 12px);
   display: grid;
   gap: 10px;
+}
+.comentarios-acceso {
+  justify-self: start;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 8px 16px 8px 14px;
+  border-radius: var(--radio);
+  background: rgb(255 255 255 / 0.97);
+  box-shadow: var(--sombra);
+  text-align: left;
+  font-size: 15px;
+  line-height: 1.3;
+  transition: background-color var(--t-corta) var(--ease);
+}
+.comentarios-acceso:hover {
+  background: var(--fondo-2);
 }
 .tramos-resumen {
   display: flex;

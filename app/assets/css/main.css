@@ -495,6 +495,27 @@ button {
 }
 
 
+/* Igual que el punto de una casa con comentario en el mapa: sirve de referencia */
+.punto-comentario {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2.5px solid var(--tinta);
+  background: #fff;
+}
+
+/* Algo que aparece sobre el mapa: sube un poco y entra con opacidad */
+.aparece-enter-active,
+.aparece-leave-active {
+  transition: transform var(--t-media) var(--ease), opacity var(--t-media) var(--ease);
+}
+.aparece-enter-from,
+.aparece-leave-to {
+  opacity: 0;
+  transform: translateY(8px);
+}
+
 /* Tostada que sube desde abajo */
 .sube-enter-active,
 .sube-leave-active {
