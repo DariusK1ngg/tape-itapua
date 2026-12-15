@@ -1,7 +1,7 @@
 export default defineNuxtConfig({
   compatibilityDate: '2026-12-01',
   devtools: { enabled: false },
-  modules: ['@vite-pwa/nuxt'],
+  modules: ['@vite-pwa/nuxt', '@vercel/analytics/nuxt'],
   typescript: { strict: true },
   css: ['~/assets/css/main.css', 'leaflet/dist/leaflet.css'],
 

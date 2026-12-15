@@ -20,6 +20,7 @@
     "@phosphor-icons/vue": "^2.2.1",
     "@resvg/resvg-js": "^2.6.2",
     "@supabase/realtime-js": "^2.120.0",
+    "@vercel/analytics": "^2.0.1",
     "drizzle-orm": "^0.45.4",
     "idb-keyval": "^6.3.0",
     "leaflet": "^1.9.4",
@@ -42,5 +43,8 @@
     "vercel": "^69.1.0",
     "vitest": "^5.1.2",
     "vue-tsc": "^3.4.1"
+  },
+  "overrides": {
+    "vue-router": "^5.5.3"
   }
 }
