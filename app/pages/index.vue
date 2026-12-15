@@ -81,6 +81,7 @@ const rutasDistrito = computed(() => enDistrito(rutas.value, (r) => r.d === dist
 const comentariosLugar = computed(() =>
   enDistrito(estado.value?.hogares ?? [], (h) => h.d === distritoActual.value?.id).filter((h) => h.comentario).sort((a, b) => b.t.localeCompare(a.t)),
 )
+const hayComentarios = computed(() => capa.value === 'todo' && comentariosLugar.value.length > 0)
 const conteoPorDistrito = computed(() => {
   const c: Record<string, number> = {}
   for (const r of rutas.value) if (r.d) c[r.d] = (c[r.d] ?? 0) + 1
@@ -88,6 +89,7 @@ const conteoPorDistrito = computed(() => {
 })
 const ultimoTramo = computed(() => rutasDistrito.value.reduce<string | null>((m, r) => (!m || r.actualizado > m ? r.actualizado : m), null))
 const horaDatos = computed(() => (descargado.value ? haceTexto(descargado.value, ahora.value) : null))
+const problemaDatos = computed(() => conexion.value === 'sin-conexion' || conexion.value === 'error')
 
 async function irARuta(id: number) {
   const r = rutas.value.find((x) => x.id === id)
@@ -304,10 +306,13 @@ useHead({
 
     <header class="arriba">
       <div class="barra">
-        <h1 class="marca">
-          <span class="cartel marca-tape">Tape</span>
-          <span class="marca-lugar">Itapúa</span>
-        </h1>
+        <div class="marca-bloque">
+          <h1 class="marca">
+            <span class="cartel marca-tape">Tape</span>
+            <span class="marca-lugar">Itapúa</span>
+          </h1>
+          <p v-if="!problemaDatos" class="datos-hora" role="status">{{ horaDatos ? `Datos de ${horaDatos}` : 'Cargando datos…' }}</p>
+        </div>
         <button type="button" class="acerca-boton" aria-label="Qué es Tape Itapúa y cómo funciona" @click="verAcerca = true">
           <PhInfo :size="22" />
         </button>
@@ -316,15 +321,13 @@ useHead({
           <PhCaretDown :size="18" aria-hidden="true" />
         </button>
       </div>
-      <div class="estado-datos" role="status">
+      <div v-if="problemaDatos || pendientes.length" class="estado-datos" role="status">
         <template v-if="conexion === 'sin-conexion'">
           <PhWifiSlash :size="16" aria-hidden="true" />
           Sin conexión. Datos de {{ horaDatos ?? 'antes' }}
         </template>
         <template v-else-if="conexion === 'error'">No pudimos traer datos nuevos{{ horaDatos ? `. Los que ves son de ${horaDatos}` : '' }}. Reintentando…</template>
-        <template v-else-if="horaDatos">Datos de {{ horaDatos }}</template>
-        <template v-else>Cargando datos…</template>
-        <template v-if="pendientes.length"> · {{ pendientes.length }} sin enviar</template>
+        <template v-if="pendientes.length">{{ problemaDatos ? ' · ' : '' }}{{ pendientes.length }} sin enviar</template>
       </div>
       <Pestanas
         v-model="capaTexto"
@@ -350,15 +353,7 @@ useHead({
 
     <footer class="abajo">
       <template v-if="!eligiendoEnMapa">
-        <Transition name="aparece">
-          <button v-if="capa === 'todo' && comentariosLugar.length" type="button" class="comentarios-acceso" @click="verComentarios = true">
-            <span class="punto-comentario" aria-hidden="true" />
-            <span>
-              <strong>{{ comentariosLugar.length === 1 ? 'Una familia dejó un comentario' : `${comentariosLugar.length} familias dejaron un comentario` }}</strong>
-              <span class="secundario"> · leer</span>
-            </span>
-          </button>
-        </Transition>
+        <div class="resumen-tarjeta">
         <button type="button" class="tramos-resumen" @click="abrirResumen">
           <template v-if="!estado && conexion === 'cargando'">
             <span class="tramos-carga" aria-hidden="true" />
@@ -396,6 +391,18 @@ useHead({
             <span class="secundario"> No quiere decir que estén libres.</span>
           </span>
         </button>
+        <div class="comentarios-fila" :class="{ abierta: hayComentarios }">
+          <div class="comentarios-interno">
+            <button type="button" class="comentarios-acceso" :tabindex="hayComentarios ? 0 : -1" @click="verComentarios = true">
+              <span class="punto-comentario" aria-hidden="true" />
+              <span>
+                <strong>{{ comentariosLugar.length === 1 ? 'Una familia dejó un comentario' : `${comentariosLugar.length} familias dejaron un comentario` }}</strong>
+                <span class="secundario"> · leer</span>
+              </span>
+            </button>
+          </div>
+        </div>
+        </div>
 
         <div class="acciones">
           <!-- Antes de que cargue el JS funciona como llamada directa al 911 -->
@@ -496,6 +503,21 @@ useHead({
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.marca-bloque {
+  min-width: 0;
+  display: grid;
+  gap: 0;
+}
+.datos-hora {
+  margin: -2px 0 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--tinta-suave);
+}
 .estado-datos {
   justify-self: start;
   display: inline-flex;
@@ -529,27 +551,48 @@ useHead({
   z-index: 500;
   left: 10px;
   right: 10px;
-  bottom: calc(var(--abajo) + 12px);
+  bottom: calc(var(--abajo) + 26px);
   display: grid;
-  gap: 10px;
+  gap: 8px;
 }
-.comentarios-acceso {
-  justify-self: start;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 44px;
-  padding: 8px 16px 8px 14px;
+.resumen-tarjeta {
+  overflow: hidden;
   border-radius: var(--radio);
   background: rgb(255 255 255 / 0.97);
   box-shadow: var(--sombra);
+}
+.comentarios-fila {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows var(--t-media) var(--ease), opacity var(--t-media) var(--ease);
+}
+.comentarios-fila.abierta {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+.comentarios-interno {
+  min-height: 0;
+  overflow: hidden;
+}
+.comentarios-fila:not(.abierta) .comentarios-interno {
+  visibility: hidden;
+}
+.comentarios-acceso {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 16px;
+  background: var(--fondo-2);
   text-align: left;
-  font-size: 15px;
+  font-size: 14px;
   line-height: 1.3;
   transition: background-color var(--t-corta) var(--ease);
 }
 .comentarios-acceso:hover {
-  background: var(--fondo-2);
+  background: var(--fondo-3);
 }
 .tramos-resumen {
   display: flex;
@@ -558,16 +601,13 @@ useHead({
   width: 100%;
   min-height: 56px;
   padding: 10px 16px;
-  border-radius: var(--radio);
-  background: rgb(255 255 255 / 0.97);
-  box-shadow: var(--sombra);
   text-align: left;
   font-size: 15px;
   line-height: 1.3;
   transition: background-color var(--t-corta) var(--ease);
 }
 .tramos-resumen:hover {
-  background: var(--fondo-2);
+  background: rgb(0 0 0 / 0.04);
 }
 .tramos-num {
   display: grid;
@@ -699,7 +739,7 @@ useHead({
   .abajo {
     left: auto;
     right: 16px;
-    bottom: 24px;
+    bottom: 28px;
     width: 420px;
   }
 }

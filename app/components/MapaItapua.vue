@@ -410,7 +410,7 @@ onMounted(async () => {
   const fondo = L.tileLayer(cfg.teselasUrl || OSM, {
     subdomains: 'abc',
     maxZoom: 19,
-    attribution: `${cfg.teselasAtribucion || atribucionBase} · Límites: INE 2022 · <a href="https://github.com/guidoboselli/mapaemergencia">Basado en Mapa de emergencia</a>`,
+    attribution: `${cfg.teselasAtribucion || atribucionBase} · Límites: INE 2022 · <a href="https://github.com/DariusK1ngg/tape-itapua" target="_blank" rel="noopener">Código abierto</a>`,
     updateWhenIdle: true,
     keepBuffer: 1,
   }).addTo(mapa)
