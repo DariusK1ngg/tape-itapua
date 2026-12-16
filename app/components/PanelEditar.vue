@@ -4,14 +4,15 @@ import {
   type TipoAyuda, type TipoOficial, type TipoRuta, type TipoVehiculo,
 } from '#shared/constantes'
 import { NOMBRE_TIPO_AYUDA, NOMBRE_TIPO_OFICIAL, NOMBRE_TIPO_RUTA, NOMBRE_TIPO_VEHICULO } from '#shared/tipos'
+import { faltaTexto, HORA } from '#shared/reglas'
 import { ICONO_OFICIAL, ICONO_RUTA, ICONO_VEHICULO } from '~/utils/iconos'
 
 export type ItemEditable =
-  | { objeto: 'ruta'; id: number; tipo: TipoRuta; comentario: string | null }
-  | { objeto: 'ayuda'; id: number; nombre: string; tipos: TipoAyuda[]; detalle: string | null; horario: string | null }
-  | { objeto: 'vehiculo'; id: number; tipo: TipoVehiculo; capacidad: string; zona: string; horario: string; contacto: 'whatsapp' | 'llamada'; telefono: string }
-  | { objeto: 'hogar'; id: number; luz: boolean; luzDesde: string | null; agua: 'si' | 'poca' | 'no'; aguaCasa: 'no' | 'calle' | 'adentro'; senal: 'buena' | 'intermitente' | 'sin'; operadora: (typeof OPERADORAS)[number]; comentario: string | null; telefono?: string | null }
-  | { objeto: 'oficial'; id: number; tipo: TipoOficial; titulo: string; detalle: string | null; fuente: string; fuenteUrl: string }
+  | { objeto: 'ruta'; id: number; tipo: TipoRuta; comentario: string | null; vence: string }
+  | { objeto: 'ayuda'; id: number; nombre: string; tipos: TipoAyuda[]; detalle: string | null; horario: string | null; vence: string }
+  | { objeto: 'vehiculo'; id: number; tipo: TipoVehiculo; capacidad: string; zona: string; horario: string; contacto: 'whatsapp' | 'llamada'; telefono: string; vence: string }
+  | { objeto: 'hogar'; id: number; luz: boolean; luzDesde: string | null; agua: 'si' | 'poca' | 'no'; aguaCasa: 'no' | 'calle' | 'adentro'; senal: 'buena' | 'intermitente' | 'sin'; operadora: (typeof OPERADORAS)[number]; comentario: string | null; telefono?: string | null; vence: string }
+  | { objeto: 'oficial'; id: number; tipo: TipoOficial; titulo: string; detalle: string | null; fuente: string; fuenteUrl: string; vence: string }
   | { objeto: 'riesgo'; id: number; nombre: string; detalle: string; fuente: string }
 
 const abierto = defineModel<boolean>('abierto', { required: true })
@@ -26,6 +27,20 @@ const TITULOS: Record<ItemEditable['objeto'], string> = {
   oficial: 'Editar aviso oficial',
   riesgo: 'Editar punto de riesgo',
 }
+const DURACIONES = [
+  { valor: 'igual', texto: 'Como está' }, { valor: '6', texto: '6 h' }, { valor: '12', texto: '12 h' },
+  { valor: '24', texto: '1 día' }, { valor: '72', texto: '3 días' }, { valor: '168', texto: '1 semana' },
+]
+const ahora = useAhora()
+const vence = computed(() => (props.item && 'vence' in props.item ? props.item.vence : null))
+const textoVence = computed(() => {
+  if (!vence.value) return ''
+  if (d.horas === 'igual') {
+    return new Date(vence.value) > ahora.value ? `Ahora se borra solo ${faltaTexto(vence.value, ahora.value)}.` : 'Ya venció.'
+  }
+  const fin = new Date(ahora.value.getTime() + Number(d.horas) * HORA)
+  return `Se va a ver hasta el ${fin.toLocaleString('es-PY', { weekday: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'America/Asuncion' })}.`
+})
 const titulo = computed(() => (props.item ? TITULOS[props.item.objeto] : 'Editar'))
 
 const d = reactive({
@@ -41,6 +56,7 @@ const d = reactive({
   contacto: 'whatsapp' as 'whatsapp' | 'llamada',
   telefono: '',
   quitarTelefono: false,
+  horas: 'igual',
   luz: 'si' as 'si' | 'no',
   luzDesde: 'hoy' as (typeof LUZ_DESDE)[number],
   agua: 'si' as 'si' | 'poca' | 'no',
@@ -55,6 +71,7 @@ const d = reactive({
 
 watch(() => props.item, (it) => {
   if (!it) return
+  d.horas = 'igual'
   if (it.objeto === 'ruta') {
     d.tipoRuta = it.tipo
     d.comentario = it.comentario ?? ''
@@ -104,24 +121,25 @@ function alternarTipoAyuda(t: TipoAyuda) {
 function enviar() {
   if (!props.item || props.guardando) return
   const { objeto, id } = props.item
+  const horas = d.horas === 'igual' ? undefined : Number(d.horas)
   if (objeto === 'ruta') {
-    emit('guardar', { objeto, id, tipo: d.tipoRuta, comentario: d.comentario })
+    emit('guardar', { objeto, id, horas, tipo: d.tipoRuta, comentario: d.comentario })
   } else if (objeto === 'ayuda') {
-    emit('guardar', { objeto, id, nombre: d.nombre, tipos: d.tiposAyuda, detalle: d.detalle, horario: d.horario })
+    emit('guardar', { objeto, id, horas, nombre: d.nombre, tipos: d.tiposAyuda, detalle: d.detalle, horario: d.horario })
   } else if (objeto === 'vehiculo') {
     emit('guardar', {
-      objeto, id, tipo: d.tipoVehiculo, capacidad: d.capacidad, zona: d.zona,
+      objeto, id, horas, tipo: d.tipoVehiculo, capacidad: d.capacidad, zona: d.zona,
       horario: d.horario, contacto: d.contacto, telefono: d.telefono,
     })
   } else if (objeto === 'hogar') {
     emit('guardar', {
-      objeto, id, luz: d.luz === 'si', luzDesde: d.luz === 'si' ? null : d.luzDesde,
+      objeto, id, horas, luz: d.luz === 'si', luzDesde: d.luz === 'si' ? null : d.luzDesde,
       agua: d.agua, aguaCasa: d.aguaCasa, senal: d.senal, operadora: d.operadora, comentario: d.comentario,
       quitarTelefono: d.quitarTelefono || undefined,
     })
   } else if (objeto === 'oficial') {
     emit('guardar', {
-      objeto, id, tipo: d.tipoOficial, titulo: d.tituloOficial, detalle: d.detalle,
+      objeto, id, horas, tipo: d.tipoOficial, titulo: d.tituloOficial, detalle: d.detalle,
       fuente: d.fuente, fuenteUrl: d.fuenteUrl,
     })
   } else {
@@ -313,6 +331,11 @@ const operadoraTexto = computed({ get: () => d.operadora as string, set: (v) => 
           <input v-model="d.fuente" class="campo" maxlength="200">
         </label>
       </template>
+      <div v-if="vence" class="grupo">
+        <span class="etiqueta">Cuánto más se ve</span>
+        <Opciones v-model="d.horas" etiqueta="Cuánto más se ve" :columnas="3" :opciones="DURACIONES" />
+        <p class="secundario editar-vence" aria-live="polite">{{ textoVence }}</p>
+      </div>
     </form>
 
     <template #pie>
@@ -367,6 +390,10 @@ const operadoraTexto = computed({ get: () => d.operadora as string, set: (v) => 
 </style>
 
 <style>
+.editar-vence {
+  margin: 0;
+  font-size: 14px;
+}
 .editar-quitar {
   display: flex;
   align-items: center;

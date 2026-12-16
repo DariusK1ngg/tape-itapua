@@ -5,8 +5,8 @@ useSeoMeta({
 })
 
 const FILAS = [
-  { que: 'Aviso de ruta o camino', guarda: 'Tipo de problema, lugar exacto y comentario', publica: 'Todo, porque es un camino público', dura: '3 horas, más 3 por cada vecino que confirma' },
-  { que: 'Estado de tu casa', guarda: 'Luz, agua, señal, tu comentario, tu número si lo querés dejar y el lugar redondeado a unos 10 m', publica: 'Un punto corrido unos 100 m y el color del barrio. El comentario, solo si lo aprueba la moderación, y el número, también después de la moderación y solo a quien toca "Contactar"', dura: '24 horas en el mapa. El color del barrio usa las últimas 12. El número se borra en uno o dos días' },
+  { que: 'Aviso de ruta o camino', guarda: 'Tipo de problema, lugar exacto y comentario', publica: 'Todo, porque es un camino público', dura: '3 horas, más 3 por cada vecino que confirma. La moderación lo puede extender' },
+  { que: 'Estado de tu casa', guarda: 'Luz, agua, señal, tu comentario, tu número si lo querés dejar y el lugar redondeado a unos 10 m', publica: 'Un punto corrido unos 100 m y el color del barrio. El comentario, solo si lo aprueba la moderación, y el número, también después de la moderación y solo a quien toca "Contactar"', dura: '24 horas en el mapa, o más si la moderación lo extiende. El color del barrio usa las últimas 12. El número se borra después de que el aviso sale del mapa' },
   { que: 'Foto de un aviso', guarda: 'La imagen, sin la ubicación ni los datos que agrega el celular', publica: 'Solo después de que la revisa alguien de moderación', dura: 'Se borra al vencer el aviso o a los 7 días' },
   { que: 'Vehículo voluntario', guarda: 'Tipo, zona, horario y tu número', publica: 'El número se muestra solo a quien toca "Contactar", con límite de pedidos', dura: '24 horas, renovable' },
   { que: 'Punto de ayuda', guarda: 'Nombre del lugar, horario y detalle', publica: 'Todo', dura: 'Hasta que vence o los vecinos avisan que ya no está' },

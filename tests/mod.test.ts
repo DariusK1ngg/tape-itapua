@@ -11,6 +11,12 @@ describe('moderación: quitar y editar avisos', () => {
     expect(accionModSchema.safeParse({ objeto: 'ruta', id: 0, accion: 'ocultar' }).success).toBe(false)
   })
 
+  it('acepta extender un reporte de casa hasta dos semanas', () => {
+    const casa = { objeto: 'hogar', id: 15, luz: true, agua: 'no', aguaCasa: 'adentro', senal: 'buena', operadora: 'Tigo' }
+    expect(editarModSchema.safeParse({ ...casa, horas: 168 }).success).toBe(true)
+    expect(editarModSchema.safeParse({ ...casa, horas: 24 * 15 }).success).toBe(false)
+  })
+
   it('valida la edición de cada tipo de aviso de vecinos y oficiales', () => {
     expect(editarModSchema.safeParse({ objeto: 'ruta', id: '5', tipo: 'cortado', comentario: 'Agua alta en el puente' }).success).toBe(true)
     expect(editarModSchema.safeParse({ objeto: 'ruta', id: 5, tipo: 'agua', comentario: '' }).success).toBe(true)

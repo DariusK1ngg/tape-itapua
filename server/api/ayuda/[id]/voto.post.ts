@@ -21,7 +21,7 @@ export default defineEventHandler(async (event) => {
     const n = aplicarVotoAyuda(p, d.voto, new Date())
     await tx.insert(votosAyuda).values({ puntoId: p.id, dispositivo: d.dispositivo, ipHash, voto: d.voto })
     const [act] = await tx.update(puntosAyuda)
-      .set({ vence: n.vence, confirmaciones: n.confirmaciones, noEsta: n.noEsta, cerrado: n.cerrado })
+      .set({ vence: n.vence, confirmaciones: n.confirmaciones, noEsta: n.noEsta, cerrado: n.cerrado, ...(d.voto === 'sigue' ? { confirmado: new Date() } : {}) })
       .where(eq(puntosAyuda.id, p.id)).returning()
     return act!
   })

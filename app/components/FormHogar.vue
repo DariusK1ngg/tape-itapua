@@ -184,7 +184,7 @@ async function mandar() {
         ]"
       />
       <input v-model="f.telefono" class="campo" type="tel" inputmode="tel" maxlength="20" placeholder="0981 123 456" autocomplete="tel" aria-label="Tu número">
-      <p class="secundario comentario-aviso">No se ve en el mapa. Después de que lo revisa la moderación, aparece solo cuando alguien toca "Contactar" en tu casa. Se borra en un día o dos.</p>
+      <p class="secundario comentario-aviso">No se ve en el mapa. Después de que lo revisa la moderación, aparece solo cuando alguien toca "Contactar" en tu casa. Se borra después de que tu aviso sale del mapa.</p>
     </fieldset>
 
     <input v-model="web" class="trampa" name="web" tabindex="-1" autocomplete="off" aria-hidden="true">

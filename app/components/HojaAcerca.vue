@@ -44,7 +44,7 @@ const distrito = computed(() => distritoPorId(props.distritoId))
 
       <p>
         Un aviso de ruta dura 3 horas. Cada vez que alguien confirma que sigue igual, dura 3 horas más. Si varios avisan que ya
-        está libre, se cierra. Cuando un tramo no tiene avisos, quiere decir que nadie reportó nada reciente, no que se pueda pasar.
+        está libre, se cierra. Si se ve que va para largo, la moderación lo puede dejar más tiempo. Cuando un tramo no tiene avisos, quiere decir que nadie reportó nada reciente, no que se pueda pasar.
       </p>
       <p>
         No pedimos nombre, y dejar un teléfono es opcional. Las casas se muestran a unos 100 m de su lugar real. Los comentarios de los hogares y las

@@ -20,16 +20,20 @@ export function nuevaRuta(ahora: Date): EstadoRuta {
   return { actualizado: ahora, vence: new Date(ahora.getTime() + RUTA.vidaHoras * HORA), confirmaciones: 0, libres: 0, cerrado: false }
 }
 
+const masLejana = (a: Date, b: Date) => (a > b ? a : b)
+
 // "Sigue así" renueva las 3 horas. "Ya está libre" acorta la vida y, sumando votos, lo cierra.
+// Un vencimiento a más de 3 horas lo puso la moderación: confirmar no lo acorta y un solo "libre" tampoco.
 export function aplicarVoto(r: EstadoRuta, voto: 'sigue' | 'libre', ahora: Date): EstadoRuta {
   if (r.cerrado) return r
   if (voto === 'sigue') {
-    return { ...r, actualizado: ahora, vence: new Date(ahora.getTime() + RUTA.vidaHoras * HORA), confirmaciones: r.confirmaciones + 1 }
+    return { ...r, actualizado: ahora, vence: masLejana(r.vence, new Date(ahora.getTime() + RUTA.vidaHoras * HORA)), confirmaciones: r.confirmaciones + 1 }
   }
   const libres = r.libres + 1
+  const extendida = r.vence.getTime() > ahora.getTime() + RUTA.vidaHoras * HORA
   const tope = new Date(ahora.getTime() + RUTA.vidaTrasLibreHoras * HORA)
   const cerrado = libres >= RUTA.libresParaCerrar || (libres >= 2 && libres > r.confirmaciones)
-  return { ...r, libres, vence: r.vence < tope ? r.vence : tope, cerrado }
+  return { ...r, libres, vence: extendida || r.vence < tope ? r.vence : tope, cerrado }
 }
 
 export function rutaVigente(r: Pick<EstadoRuta, 'vence' | 'cerrado'>, ahora: Date): boolean {
@@ -74,6 +78,7 @@ export function faltaTexto(fecha: Date | string, ahora: Date = new Date()): stri
   const min = Math.max(0, Math.ceil((new Date(fecha).getTime() - ahora.getTime()) / MIN))
   if (min < 60) return `en ${min} min`
   const h = Math.floor(min / 60)
+  if (h >= 48) return `en ${Math.round(h / 24)} días`
   const resto = min % 60
   return resto ? `en ${h} h ${resto} min` : `en ${h} h`
 }
@@ -136,7 +141,7 @@ export interface EstadoAyuda {
 export function aplicarVotoAyuda(p: EstadoAyuda, voto: 'sigue' | 'no_esta', ahora: Date): EstadoAyuda {
   if (p.cerrado) return p
   if (voto === 'sigue') {
-    return { ...p, confirmaciones: p.confirmaciones + 1, vence: new Date(ahora.getTime() + AYUDA.vidaHoras * HORA) }
+    return { ...p, confirmaciones: p.confirmaciones + 1, vence: masLejana(p.vence, new Date(ahora.getTime() + AYUDA.vidaHoras * HORA)) }
   }
   const noEsta = p.noEsta + 1
   return { ...p, noEsta, cerrado: noEsta >= AYUDA.noEstaParaCerrar && noEsta > p.confirmaciones }
@@ -154,7 +159,7 @@ export interface EstadoVehiculo {
 }
 
 export function renovarVehiculo(v: EstadoVehiculo, ahora: Date): EstadoVehiculo {
-  return { ...v, vence: new Date(ahora.getTime() + VEHICULO.vidaHoras * HORA) }
+  return { ...v, vence: masLejana(v.vence, new Date(ahora.getTime() + VEHICULO.vidaHoras * HORA)) }
 }
 
 export function denunciarVehiculo(v: EstadoVehiculo): EstadoVehiculo {

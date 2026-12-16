@@ -8,31 +8,31 @@ export default defineEventHandler(async (event) => {
   const [fila] = await sql<{ c: Record<string, unknown> }[]>`
     select json_build_object(
       'revision', coalesce((select json_agg(x) from (
-        select v.id, v.tipo, v.capacidad, v.zona, v.horario, v.contacto, v.telefono, v.denuncias, v.creado, v.renovado,
+        select v.id, v.tipo, v.capacidad, v.zona, v.horario, v.contacto, v.telefono, v.denuncias, v.creado, v.renovado, v.vence,
           coalesce(json_agg(json_build_object('motivo', d.motivo, 'detalle', d.detalle, 'creado', d.creado) order by d.creado desc)
             filter (where d.id is not null), '[]') as motivos
         from vehiculos v left join denuncias_vehiculo d on d.vehiculo_id = v.id
         where v.en_revision and not v.oculto
         group by v.id order by v.denuncias desc, v.creado) x), '[]'),
       'sinVerificar', coalesce((select json_agg(x) from (
-        select id, tipo, capacidad, zona, horario, contacto, telefono, denuncias, creado, renovado
+        select id, tipo, capacidad, zona, horario, contacto, telefono, denuncias, creado, renovado, vence
         from vehiculos where not verificado and not oculto and not en_revision and vence > now()
         order by creado limit 50) x), '[]'),
       'vehiculos', coalesce((select json_agg(x) from (
-        select id, tipo, capacidad, zona, horario, contacto, telefono, lat, lng, verificado, creado, renovado
+        select id, tipo, capacidad, zona, horario, contacto, telefono, lat, lng, verificado, creado, renovado, vence
         from vehiculos where vence > now() and not oculto and not en_revision
         order by verificado desc, renovado desc limit 200) x), '[]'),
       'hogares', coalesce((select json_agg(x) from (
         select id, creado, lat, lng, distrito_id as "distritoId", barrio_id as "barrioId",
           luz, luz_desde as "luzDesde", agua, agua_casa as "aguaCasa", senal, operadora, comentario,
-          comentario_estado as "comentarioEstado", telefono
-        from reportes_hogar where creado > now() - interval '24 hours' and not oculto
+          comentario_estado as "comentarioEstado", telefono, coalesce(vence, creado + interval '24 hours') as vence
+        from reportes_hogar where coalesce(vence, creado + interval '24 hours') > now() and not oculto
         order by creado desc limit 200) x), '[]'),
       'riesgo', coalesce((select json_agg(x) from (
         select id, nombre, detalle, lat, lng, fuente, a_verificar as "aVerificar"
         from puntos_riesgo where activo order by a_verificar desc, id) x), '[]'),
       'rutas', coalesce((select json_agg(x) from (
-        select id, tipo, comentario, lat, lng, distrito_id as "distritoId", actualizado, confirmaciones, libres
+        select id, tipo, comentario, lat, lng, distrito_id as "distritoId", actualizado, vence, confirmaciones, libres
         from reportes_ruta where vence > now() and not cerrado and not oculto
         order by actualizado desc limit 200) x), '[]'),
       'ayuda', coalesce((select json_agg(x) from (

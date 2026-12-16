@@ -9,7 +9,7 @@ export default defineEventHandler(async (event) => {
     select lat, lng, distrito_id as "distritoId", barrio_id as "barrioId", luz, luz_desde as "luzDesde",
       agua, agua_casa as "aguaCasa", senal, operadora
     from reportes_hogar
-    where dispositivo = ${d.dispositivo} and creado > now() - interval '48 hours'
+    where dispositivo = ${d.dispositivo} and (creado > now() - interval '48 hours' or vence > now())
     order by creado desc limit 1`
   if (!ultimo) throw createError({ statusCode: 404, statusMessage: 'Primero mandá un reporte completo de tu casa.' })
   const ipHash = await controlarEnvio(event, d.dispositivo, 'h')
@@ -24,7 +24,7 @@ export default defineEventHandler(async (event) => {
     .values({
       dispositivo: d.dispositivo, ipHash, lat: nuevo.lat, lng: nuevo.lng, distritoId: nuevo.distritoId, barrioId: nuevo.barrioId,
       luz: nuevo.luz, luzDesde: nuevo.luzDesde, agua: nuevo.agua, aguaCasa: nuevo.aguaCasa, senal: nuevo.senal,
-      operadora: nuevo.operadora, origen: d.cambio,
+      operadora: nuevo.operadora, origen: d.cambio, vence: venceHeredado(d.dispositivo),
     })
     .returning()
   const publico = (await hogarVigente(d.dispositivo)) ?? hogarPublico(fila!)

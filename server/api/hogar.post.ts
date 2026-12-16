@@ -24,6 +24,7 @@ export default defineEventHandler(async (event) => {
       operadora: d.operadora,
       comentario: d.comentario ?? null,
       comentarioEstado: d.comentario || d.telefono ? 'pendiente' : null,
+      vence: venceHeredado(d.dispositivo),
       telefono: d.telefono ?? null,
       contacto: d.telefono ? (d.contacto ?? 'whatsapp') : null,
     })

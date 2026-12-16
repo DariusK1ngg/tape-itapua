@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { and, eq } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 import { dispositivoSoloSchema } from '#shared/esquemas'
 import { HORA, VEHICULO } from '#shared/reglas'
 import { vehiculos } from '../../../db/schema'
@@ -14,7 +14,7 @@ export default defineEventHandler(async (event) => {
   const { db } = usarDb()
   const ahora = new Date()
   const [fila] = await db.update(vehiculos)
-    .set({ renovado: ahora, vence: new Date(ahora.getTime() + VEHICULO.vidaHoras * HORA) })
+    .set({ renovado: ahora, vence: sql`greatest(${vehiculos.vence}, ${new Date(ahora.getTime() + VEHICULO.vidaHoras * HORA).toISOString()}::timestamptz)` })
     .where(and(eq(vehiculos.id, id.data), eq(vehiculos.dispositivo, d.dispositivo), eq(vehiculos.oculto, false)))
     .returning()
   if (!fila) throw createError({ statusCode: 404, statusMessage: 'No encontramos ese vehículo publicado desde este celular.' })

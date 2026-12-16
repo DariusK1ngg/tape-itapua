@@ -37,6 +37,12 @@ describe('vencimiento de rutas', () => {
     expect(r.vence.getTime()).toBe(mas(3 * HORA).getTime())
   })
 
+  it('si la moderación lo extendió, ni una confirmación ni un solo "libre" lo acortan', () => {
+    const extendida = { ...nuevaRuta(t0), vence: mas(72 * HORA) }
+    expect(aplicarVoto(extendida, 'sigue', mas(HORA)).vence).toEqual(mas(72 * HORA))
+    expect(aplicarVoto(extendida, 'libre', mas(HORA)).vence).toEqual(mas(72 * HORA))
+  })
+
   it('dos "libre" sin confirmaciones lo cierran', () => {
     let r = aplicarVoto(nuevaRuta(t0), 'libre', mas(MIN))
     r = aplicarVoto(r, 'libre', mas(2 * MIN))

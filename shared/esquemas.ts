@@ -152,6 +152,7 @@ export const fotoSchema = z.object({
 })
 
 const idMod = z.coerce.number().int().positive()
+const horas = z.number().int().min(1).max(24 * 14).optional()
 const opcional = (max: number) => z.string().trim().max(max, `Máximo ${max} caracteres`).nullish().transform((v) => (v ? v : null))
 
 export const accionModSchema = z.object({
@@ -165,12 +166,14 @@ export const editarModSchema = z.discriminatedUnion('objeto', [
   z.object({
     objeto: z.literal('ruta'),
     id: idMod,
+    horas,
     tipo: z.enum(TIPOS_RUTA),
     comentario: opcional(140),
   }),
   z.object({
     objeto: z.literal('ayuda'),
     id: idMod,
+    horas,
     nombre: texto(80).min(3, 'Mínimo 3 caracteres'),
     tipos: z.array(z.enum(TIPOS_AYUDA)).min(1, 'Elegí al menos un tipo').max(7),
     detalle: opcional(200),
@@ -179,6 +182,7 @@ export const editarModSchema = z.discriminatedUnion('objeto', [
   z.object({
     objeto: z.literal('vehiculo'),
     id: idMod,
+    horas,
     tipo: z.enum(TIPOS_VEHICULO),
     capacidad: texto(60).min(1, 'Indicá la capacidad'),
     zona: texto(120).min(3, 'Indicá la zona'),
@@ -189,6 +193,7 @@ export const editarModSchema = z.discriminatedUnion('objeto', [
   z.object({
     objeto: z.literal('hogar'),
     id: idMod,
+    horas,
     luz: z.boolean(),
     luzDesde: z.enum(LUZ_DESDE).nullish().transform((v) => v ?? null),
     agua: z.enum(['si', 'poca', 'no']),
@@ -201,6 +206,7 @@ export const editarModSchema = z.discriminatedUnion('objeto', [
   z.object({
     objeto: z.literal('oficial'),
     id: idMod,
+    horas,
     tipo: z.enum(TIPOS_OFICIAL),
     titulo: texto(120).min(5, 'Mínimo 5 caracteres'),
     detalle: opcional(400),

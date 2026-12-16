@@ -1,5 +1,6 @@
 import { eq, sql } from 'drizzle-orm'
 import { editarModSchema } from '#shared/esquemas'
+import { HORA } from '#shared/reglas'
 import { ayudaPublica, hogarPublico, hogarVigente, oficialPublico, rutaPublica, vehiculoPublico } from '../../utils/publico'
 
 export default defineEventHandler(async (event) => {
@@ -8,29 +9,35 @@ export default defineEventHandler(async (event) => {
   if (!r.success) throw createError({ statusCode: 400, statusMessage: r.error.issues[0]?.message ?? 'Datos inválidos' })
   const d = r.data
   const { db } = usarDb()
+  const horas = 'horas' in d ? d.horas : undefined
+  const hasta = horas ? new Date(Date.now() + horas * HORA) : null
+  const detalle = (texto?: string | null) => [texto, horas && `se ve ${horas} h más`].filter(Boolean).join(' · ') || undefined
 
   if (d.objeto === 'ruta') {
     const [fila] = await db
       .update(schema.reportesRuta)
-      .set({ tipo: d.tipo, comentario: d.comentario })
+      .set({ tipo: d.tipo, comentario: d.comentario, ...(hasta ? { vence: hasta } : {}) })
       .where(eq(schema.reportesRuta.id, d.id))
       .returning()
     if (!fila) throw createError({ statusCode: 404, statusMessage: 'No se encontró el aviso de ruta' })
-    await registrar(m, 'editar', 'ruta', d.id, d.comentario ?? undefined)
+    await registrar(m, 'editar', 'ruta', d.id, detalle(d.comentario))
     await avisar(event, 'ruta', rutaPublica(fila))
-    return { ok: true, item: { id: Number(fila.id), tipo: fila.tipo, comentario: fila.comentario } }
+    return { ok: true, item: { id: Number(fila.id), tipo: fila.tipo, comentario: fila.comentario, vence: fila.vence.toISOString() } }
   }
 
   if (d.objeto === 'ayuda') {
     const [fila] = await db
       .update(schema.puntosAyuda)
-      .set({ nombre: d.nombre, tipos: d.tipos, detalle: d.detalle, horario: d.horario })
+      .set({
+        nombre: d.nombre, tipos: d.tipos, detalle: d.detalle, horario: d.horario,
+        ...(hasta ? { vence: hasta, confirmado: sql`coalesce(${schema.puntosAyuda.confirmado}, ${schema.puntosAyuda.vence} - interval '48 hours')` } : {}),
+      })
       .where(eq(schema.puntosAyuda.id, d.id))
       .returning()
     if (!fila) throw createError({ statusCode: 404, statusMessage: 'No se encontró el punto de ayuda' })
-    await registrar(m, 'editar', 'ayuda', d.id, d.nombre)
+    await registrar(m, 'editar', 'ayuda', d.id, detalle(d.nombre))
     await avisar(event, 'ayuda', ayudaPublica(fila))
-    return { ok: true, item: { id: Number(fila.id), nombre: fila.nombre, tipos: fila.tipos, detalle: fila.detalle, horario: fila.horario } }
+    return { ok: true, item: { id: Number(fila.id), nombre: fila.nombre, tipos: fila.tipos, detalle: fila.detalle, horario: fila.horario, vence: fila.vence.toISOString() } }
   }
 
   if (d.objeto === 'vehiculo') {
@@ -43,11 +50,12 @@ export default defineEventHandler(async (event) => {
         horario: d.horario,
         contacto: d.contacto,
         telefono: d.telefono,
+        ...(hasta ? { vence: hasta } : {}),
       })
       .where(eq(schema.vehiculos.id, d.id))
       .returning()
     if (!fila) throw createError({ statusCode: 404, statusMessage: 'No se encontró el vehículo' })
-    await registrar(m, 'editar', 'vehiculo', d.id, `${d.capacidad} · ${d.zona}`)
+    await registrar(m, 'editar', 'vehiculo', d.id, detalle(`${d.capacidad} · ${d.zona}`))
     await avisar(event, 'vehiculo', vehiculoPublico(fila))
     return {
       ok: true,
@@ -59,6 +67,7 @@ export default defineEventHandler(async (event) => {
         horario: fila.horario,
         contacto: fila.contacto,
         telefono: fila.telefono,
+        vence: fila.vence.toISOString(),
       },
     }
   }
@@ -83,7 +92,13 @@ export default defineEventHandler(async (event) => {
       .where(eq(schema.reportesHogar.id, d.id))
       .returning()
     if (!fila) throw createError({ statusCode: 404, statusMessage: 'No se encontró el reporte de hogar' })
-    await registrar(m, 'editar', 'hogar', d.id)
+    // Vale para toda la casa: el comentario o el número pueden estar en un reporte anterior del mismo celular
+    if (hasta) {
+      await db.update(schema.reportesHogar)
+        .set({ vence: hasta })
+        .where(sql`dispositivo = ${fila.dispositivo} and not oculto and coalesce(vence, creado + interval '24 hours') > now()`)
+    }
+    await registrar(m, 'editar', 'hogar', d.id, detalle())
     await avisar(event, 'hogar', (await hogarVigente(fila.dispositivo)) ?? hogarPublico(fila))
     return {
       ok: true,
@@ -98,6 +113,7 @@ export default defineEventHandler(async (event) => {
         comentario: fila.comentario,
         comentarioEstado: fila.comentarioEstado,
         telefono: fila.telefono,
+        vence: (hasta ?? fila.vence ?? new Date(fila.creado.getTime() + 24 * HORA)).toISOString(),
       },
     }
   }
@@ -111,11 +127,12 @@ export default defineEventHandler(async (event) => {
         detalle: d.detalle,
         fuente: d.fuente,
         fuenteUrl: d.fuenteUrl,
+        ...(hasta ? { vigenteHasta: hasta } : {}),
       })
       .where(eq(schema.avisosOficiales.id, d.id))
       .returning()
     if (!fila) throw createError({ statusCode: 404, statusMessage: 'No se encontró el aviso oficial' })
-    await registrar(m, 'editar', 'oficial', d.id, d.titulo)
+    await registrar(m, 'editar', 'oficial', d.id, detalle(d.titulo))
     await avisar(event, 'oficial', oficialPublico(fila))
     return {
       ok: true,
@@ -126,6 +143,7 @@ export default defineEventHandler(async (event) => {
         detalle: fila.detalle,
         fuente: fila.fuente,
         fuenteUrl: fila.fuenteUrl,
+        vigenteHasta: fila.vigenteHasta.toISOString(),
       },
     }
   }

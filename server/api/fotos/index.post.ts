@@ -40,7 +40,7 @@ export default defineEventHandler(async (event) => {
   const { sql } = usarDb()
   const vivo = {
     ruta: sql`exists(select 1 from reportes_ruta where id = ${id} and vence > now() and not cerrado and not oculto)`,
-    hogar: sql`exists(select 1 from reportes_hogar where id = ${id} and dispositivo = ${dispositivo} and creado > now() - interval '24 hours' and not oculto)`,
+    hogar: sql`exists(select 1 from reportes_hogar where id = ${id} and dispositivo = ${dispositivo} and coalesce(vence, creado + interval '24 hours') > now() and not oculto)`,
     ayuda: sql`exists(select 1 from puntos_ayuda where id = ${id} and vence > now() and not cerrado and not oculto)`,
     vehiculo: sql`exists(select 1 from vehiculos where id = ${id} and dispositivo = ${dispositivo} and vence > now() and not oculto)`,
   }[objeto]

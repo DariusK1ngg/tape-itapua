@@ -1,3 +1,4 @@
+import { sql as sqlDrizzle } from 'drizzle-orm'
 import { AYUDA, HORA, redondearPublico } from '#shared/reglas'
 import type { AyudaPublica, Estado, FotoPublica, HogarPublico, OficialPublico, RiesgoPublico, RutaPublica, VehiculoPublico } from '#shared/tipos'
 import type { avisosOficiales, puntosAyuda, reportesHogar, reportesRuta, vehiculos } from '../db/schema'
@@ -34,14 +35,19 @@ export function hogarPublico(r: FilaHogar, aprobado?: ComentarioAprobado | null)
   }
 }
 
-// Último comentario aprobado del mismo celular en las últimas 24 h: así un "volvió la luz" no borra lo que contó antes
+// Último comentario aprobado y vigente del mismo celular: así un "volvió la luz" no borra lo que contó antes
 // La consulta de afuera tiene que llamar `h` a reportes_hogar
 const comentarioAprobado = (sql: ReturnType<typeof usarDb>['sql']) => sql`(
   select json_build_object('texto', c.comentario, 'contacto', case when c.telefono is not null then c.contacto end)
   from reportes_hogar c
   where c.dispositivo = h.dispositivo and c.comentario_estado = 'aprobada' and not c.oculto
-    and c.creado > now() - interval '24 hours'
+    and coalesce(c.vence, c.creado + interval '24 hours') > now()
   order by c.creado desc limit 1)`
+
+// Si la moderación extendió la casa, lo que mande después ese celular dura lo mismo. Si no, queda null (24 h).
+export const venceHeredado = (dispositivo: string) => sqlDrizzle`(
+  select max(vence) from reportes_hogar
+  where dispositivo = ${dispositivo} and not oculto and vence > now() + interval '24 hours')`
 
 // Cómo se ve ahora en el mapa la casa de un celular, para avisar por Realtime
 export async function hogarVigente(dispositivo: string): Promise<HogarPublico | null> {
@@ -50,7 +56,7 @@ export async function hogarVigente(dispositivo: string): Promise<HogarPublico | 
     select h.id, h.creado, h.lat, h.lng, h.distrito_id as "distritoId", h.barrio_id as "barrioId", h.luz, h.luz_desde as "luzDesde",
       h.agua, h.agua_casa as "aguaCasa", h.senal, h.operadora, ${comentarioAprobado(sql)} as "comentarioPublico"
     from reportes_hogar h
-    where h.dispositivo = ${dispositivo} and h.creado > now() - interval '24 hours' and not h.oculto
+    where h.dispositivo = ${dispositivo} and coalesce(h.vence, h.creado + interval '24 hours') > now() and not h.oculto
     order by h.creado desc limit 1`
   return h ? hogarPublico(h, h.comentarioPublico) : null
 }
@@ -86,7 +92,7 @@ export function ayudaPublica(p: FilaAyuda): AyudaPublica {
     fuente: p.fuente,
     fuenteUrl: p.fuenteUrl,
     // Última confirmación: cada "sigue" corre el vencimiento 48 h hacia adelante
-    confirmado: new Date(fecha(p.vence).getTime() - AYUDA.vidaHoras * HORA).toISOString(),
+    confirmado: (p.confirmado ? fecha(p.confirmado) : new Date(fecha(p.vence).getTime() - AYUDA.vidaHoras * HORA)).toISOString(),
     vence: fecha(p.vence).toISOString(),
     confirmaciones: Number(p.confirmaciones),
     noEsta: Number(p.noEsta),
@@ -146,7 +152,7 @@ export async function leerEstado(): Promise<Estado> {
           select distinct on (dispositivo) id, dispositivo, creado, lat, lng, distrito_id as "distritoId", barrio_id as "barrioId", luz,
             luz_desde as "luzDesde", agua, agua_casa as "aguaCasa", senal, operadora
           from reportes_hogar
-          where creado > now() - interval '24 hours' and not oculto
+          where coalesce(vence, creado + interval '24 hours') > now() and not oculto
           order by dispositivo, creado desc) h) x), '[]'),
       'rutas', coalesce((select json_agg(x) from (
         select id, tipo, lat, lng, distrito_id as "distritoId", comentario, creado, actualizado, vence,
@@ -159,7 +165,7 @@ export async function leerEstado(): Promise<Estado> {
         from puntos_riesgo where activo order by id) x), '[]'),
       'ayuda', coalesce((select json_agg(x) from (
         select id, nombre, tipos, detalle, horario, lat, lng, distrito_id as "distritoId", oficial, fuente,
-          fuente_url as "fuenteUrl", creado, vence, confirmaciones, no_esta as "noEsta"
+          fuente_url as "fuenteUrl", creado, vence, confirmado, confirmaciones, no_esta as "noEsta"
         from puntos_ayuda
         where vence > now() and not cerrado and not oculto limit 1000) x), '[]'),
       -- Columnas elegidas a mano: el teléfono no se lee acá

@@ -17,9 +17,9 @@ export default defineEventHandler(async (event) => {
   const { sql } = usarDb()
   const [c] = await sql<{ telefono: string | null }[]>`
     select c.telefono from reportes_hogar c, reportes_hogar h
-    where h.id = ${id.data} and not h.oculto and h.creado > now() - interval '24 hours'
+    where h.id = ${id.data} and not h.oculto and coalesce(h.vence, h.creado + interval '24 hours') > now()
       and c.dispositivo = h.dispositivo and c.comentario_estado = 'aprobada' and not c.oculto
-      and c.creado > now() - interval '24 hours'
+      and coalesce(c.vence, c.creado + interval '24 hours') > now()
     order by c.creado desc limit 1`
   if (!c?.telefono) throw createError({ statusCode: 404, statusMessage: 'Esta familia ya no tiene un número publicado.' })
   return { telefono: c.telefono }

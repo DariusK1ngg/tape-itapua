@@ -2,7 +2,7 @@
 import {
   PhArrowClockwise, PhArrowLeft, PhClockCounterClockwise, PhEye, PhEyeSlash, PhKey, PhMapPin, PhMegaphone, PhPhoneCall, PhSignOut, PhTray,
 } from '@phosphor-icons/vue'
-import { haceTexto } from '#shared/reglas'
+import { faltaTexto, haceTexto } from '#shared/reglas'
 import { NOMBRE_TIPO_AYUDA, NOMBRE_TIPO_OFICIAL, NOMBRE_TIPO_RUTA, NOMBRE_TIPO_VEHICULO } from '#shared/tipos'
 import { FUENTES_OFICIALES, TIPOS_OFICIAL, type OPERADORAS, type TipoAyuda, type TipoOficial, type TipoRuta, type TipoVehiculo } from '#shared/constantes'
 import { mensajeErrorClave, mensajeErrorEnlace, mensajeErrorIngreso, reglasClave, validarClaveNueva } from '~/utils/auth'
@@ -15,18 +15,18 @@ useHead({ title: 'Moderación · Tape Itapúa', meta: [{ name: 'robots', content
 
 interface VehiculoMod {
   id: number; tipo: TipoVehiculo; capacidad: string; zona: string; horario: string; contacto: 'whatsapp' | 'llamada'; telefono: string
-  denuncias: number; creado: string; motivos?: { motivo: string; detalle: string | null; creado: string }[]
+  denuncias: number; creado: string; vence: string; motivos?: { motivo: string; detalle: string | null; creado: string }[]
 }
 interface VehiculoActivo {
   id: number; tipo: TipoVehiculo; capacidad: string; zona: string; horario: string; contacto: 'whatsapp' | 'llamada'; telefono: string
-  lat: number | null; lng: number | null; verificado: boolean; creado: string; renovado: string
+  lat: number | null; lng: number | null; verificado: boolean; creado: string; renovado: string; vence: string
 }
 interface HogarMod {
   id: number; creado: string; lat: number; lng: number; distritoId: string | null; barrioId: string | null
   luz: boolean; luzDesde: string | null; agua: 'si' | 'poca' | 'no'; aguaCasa: 'no' | 'calle' | 'adentro'
   senal: 'buena' | 'intermitente' | 'sin'; operadora: (typeof OPERADORAS)[number]; comentario: string | null
   comentarioEstado: 'pendiente' | 'aprobada' | 'rechazada' | null
-  telefono: string | null
+  telefono: string | null; vence: string
 }
 interface Cola {
   revision: VehiculoMod[]
@@ -34,8 +34,8 @@ interface Cola {
   vehiculos: VehiculoActivo[]
   hogares: HogarMod[]
   riesgo: { id: number; nombre: string; detalle: string; lat: number; lng: number; fuente: string; aVerificar: boolean }[]
-  rutas: { id: number; tipo: TipoRuta; comentario: string | null; lat: number; lng: number; distritoId: string | null; actualizado: string; confirmaciones: number; libres: number }[]
-  ayuda: { id: number; nombre: string; tipos: TipoAyuda[]; detalle: string | null; horario: string | null; oficial: boolean; lat: number; lng: number; distritoId: string | null }[]
+  rutas: { id: number; tipo: TipoRuta; comentario: string | null; lat: number; lng: number; distritoId: string | null; actualizado: string; vence: string; confirmaciones: number; libres: number }[]
+  ayuda: { id: number; nombre: string; tipos: TipoAyuda[]; detalle: string | null; horario: string | null; oficial: boolean; lat: number; lng: number; distritoId: string | null; vence: string }[]
   oficiales: { id: number; tipo: TipoOficial; titulo: string; detalle: string | null; fuente: string; fuenteUrl: string; lat: number | null; lng: number | null; distritoId: string | null; vigenteHasta: string }[]
   registro: { creado: string; accion: string; objeto: string; objetoId: string; detalle: string | null }[]
   registroTotal?: number
@@ -877,7 +877,7 @@ onMounted(async () => {
                 <a v-if="item.dato.telefono" :href="`tel:${item.dato.telefono}`" class="panel-tel"><PhPhoneCall :size="18" aria-hidden="true" /> {{ item.dato.telefono }}</a>
                 <p class="secundario">Si el texto trae teléfono, apellido o dirección exacta, editalo antes de publicar. Rechazá insultos o cosas que no tengan que ver.<template v-if="item.dato.telefono"> Al publicar, los vecinos van a poder pedir ese número: si parece de otra persona, borralo desde Editar.</template></p>
                 <div class="panel-botones tres">
-                  <button type="button" class="btn btn-suave" @click="abrirEdicion({ objeto: 'hogar', id: item.dato.id, luz: item.dato.luz, luzDesde: item.dato.luzDesde, agua: item.dato.agua, aguaCasa: item.dato.aguaCasa, senal: item.dato.senal, operadora: item.dato.operadora, comentario: item.dato.comentario, telefono: item.dato.telefono })">Editar</button>
+                  <button type="button" class="btn btn-suave" @click="abrirEdicion({ objeto: 'hogar', id: item.dato.id, luz: item.dato.luz, luzDesde: item.dato.luzDesde, agua: item.dato.agua, aguaCasa: item.dato.aguaCasa, senal: item.dato.senal, operadora: item.dato.operadora, comentario: item.dato.comentario, telefono: item.dato.telefono, vence: item.dato.vence })">Editar</button>
                   <button type="button" class="btn btn-suave" @click="accion('comentario', item.dato.id, 'ocultar')">Rechazar</button>
                   <button type="button" class="btn btn-tinta" @click="accion('comentario', item.dato.id, 'aprobar')">Publicar</button>
                 </div>
@@ -891,7 +891,7 @@ onMounted(async () => {
                 </ul>
                 <a :href="`tel:${item.dato.telefono}`" class="panel-tel"><PhPhoneCall :size="18" aria-hidden="true" /> {{ item.dato.telefono }}</a>
                 <div class="panel-botones tres">
-                  <button type="button" class="btn btn-suave" @click="abrirEdicion({ objeto: 'vehiculo', id: item.dato.id, tipo: item.dato.tipo, capacidad: item.dato.capacidad, zona: item.dato.zona, horario: item.dato.horario, contacto: item.dato.contacto, telefono: item.dato.telefono })">Editar</button>
+                  <button type="button" class="btn btn-suave" @click="abrirEdicion({ objeto: 'vehiculo', id: item.dato.id, tipo: item.dato.tipo, capacidad: item.dato.capacidad, zona: item.dato.zona, horario: item.dato.horario, contacto: item.dato.contacto, telefono: item.dato.telefono, vence: item.dato.vence })">Editar</button>
                   <button type="button" class="btn btn-suave" @click="accion('vehiculo', item.dato.id, 'restaurar')">Volver a publicar</button>
                   <button type="button" class="btn btn-tinta" @click="accion('vehiculo', item.dato.id, 'ocultar')">Sacar</button>
                 </div>
@@ -902,7 +902,7 @@ onMounted(async () => {
                 <p>{{ item.dato.zona }} · {{ item.dato.horario }}</p>
                 <a :href="`tel:${item.dato.telefono}`" class="panel-tel"><PhPhoneCall :size="18" aria-hidden="true" /> {{ item.dato.contacto === 'whatsapp' ? 'WhatsApp' : 'Llamada' }}: {{ item.dato.telefono }}</a>
                 <div class="panel-botones tres">
-                  <button type="button" class="btn btn-suave" @click="abrirEdicion({ objeto: 'vehiculo', id: item.dato.id, tipo: item.dato.tipo, capacidad: item.dato.capacidad, zona: item.dato.zona, horario: item.dato.horario, contacto: item.dato.contacto, telefono: item.dato.telefono })">Editar</button>
+                  <button type="button" class="btn btn-suave" @click="abrirEdicion({ objeto: 'vehiculo', id: item.dato.id, tipo: item.dato.tipo, capacidad: item.dato.capacidad, zona: item.dato.zona, horario: item.dato.horario, contacto: item.dato.contacto, telefono: item.dato.telefono, vence: item.dato.vence })">Editar</button>
                   <button type="button" class="btn btn-suave" @click="accion('vehiculo', item.dato.id, 'ocultar')">Sacar</button>
                   <button type="button" class="btn btn-tinta" @click="accion('vehiculo', item.dato.id, 'verificar')">Verificar</button>
                 </div>
@@ -1016,11 +1016,11 @@ onMounted(async () => {
                 <div class="panel-fila-texto">
                   <strong>{{ NOMBRE_TIPO_RUTA[r.tipo] }} · {{ nombreDistrito(r.distritoId) }}</strong>
                   <span v-if="r.comentario">“{{ r.comentario }}”</span>
-                  <span class="secundario">{{ haceTexto(r.actualizado, ahora) }} · {{ r.confirmaciones + 1 }} {{ r.confirmaciones ? 'avisos' : 'aviso' }}<template v-if="r.libres"> · {{ r.libres }} {{ r.libres === 1 ? 'dice' : 'dicen' }} que está libre</template></span>
+                  <span class="secundario">{{ haceTexto(r.actualizado, ahora) }} · {{ r.confirmaciones + 1 }} {{ r.confirmaciones ? 'avisos' : 'aviso' }}<template v-if="r.libres"> · {{ r.libres }} {{ r.libres === 1 ? 'dice' : 'dicen' }} que está libre</template> · se borra {{ faltaTexto(r.vence, ahora) }}</span>
                 </div>
                 <div class="panel-fila-acciones">
                   <NuxtLink :to="enMapa(r.lat, r.lng)!" target="_blank" class="btn btn-suave">Ver</NuxtLink>
-                  <button type="button" class="btn btn-suave" @click="abrirEdicion({ objeto: 'ruta', id: r.id, tipo: r.tipo, comentario: r.comentario })">Editar</button>
+                  <button type="button" class="btn btn-suave" @click="abrirEdicion({ objeto: 'ruta', id: r.id, tipo: r.tipo, comentario: r.comentario, vence: r.vence })">Editar</button>
                   <button type="button" class="btn btn-suave" @click="accion('ruta', r.id, 'ocultar')">Quitar</button>
                 </div>
               </li>
@@ -1030,12 +1030,12 @@ onMounted(async () => {
                 <span class="marca-ayuda chica" aria-hidden="true" />
                 <div class="panel-fila-texto">
                   <strong>{{ a.nombre }}<template v-if="a.oficial"> · oficial</template></strong>
-                  <span class="secundario">{{ a.tipos.map((t) => NOMBRE_TIPO_AYUDA[t]).join(', ') }} · {{ nombreDistrito(a.distritoId) }}<template v-if="a.horario"> · {{ a.horario }}</template></span>
+                  <span class="secundario">{{ a.tipos.map((t) => NOMBRE_TIPO_AYUDA[t]).join(', ') }} · {{ nombreDistrito(a.distritoId) }}<template v-if="a.horario"> · {{ a.horario }}</template> · se borra {{ faltaTexto(a.vence, ahora) }}</span>
                   <span v-if="a.detalle">{{ a.detalle }}</span>
                 </div>
                 <div class="panel-fila-acciones">
                   <NuxtLink :to="enMapa(a.lat, a.lng)!" target="_blank" class="btn btn-suave">Ver</NuxtLink>
-                  <button type="button" class="btn btn-suave" @click="abrirEdicion({ objeto: 'ayuda', id: a.id, nombre: a.nombre, tipos: a.tipos, detalle: a.detalle, horario: a.horario })">Editar</button>
+                  <button type="button" class="btn btn-suave" @click="abrirEdicion({ objeto: 'ayuda', id: a.id, nombre: a.nombre, tipos: a.tipos, detalle: a.detalle, horario: a.horario, vence: a.vence })">Editar</button>
                   <button type="button" class="btn btn-suave" @click="accion('ayuda', a.id, 'ocultar')">Quitar</button>
                 </div>
               </li>
@@ -1046,11 +1046,11 @@ onMounted(async () => {
                 <div class="panel-fila-texto">
                   <strong>{{ NOMBRE_TIPO_VEHICULO[v.tipo] }}, {{ v.capacidad }}</strong>
                   <span>{{ v.zona }} · {{ v.horario }}</span>
-                  <span class="secundario">{{ v.verificado ? 'Verificado' : 'Sin verificar' }} · {{ v.contacto === 'whatsapp' ? 'WhatsApp' : 'Llamada' }} {{ v.telefono }} · {{ haceTexto(v.renovado, ahora) }}</span>
+                  <span class="secundario">{{ v.verificado ? 'Verificado' : 'Sin verificar' }} · {{ v.contacto === 'whatsapp' ? 'WhatsApp' : 'Llamada' }} {{ v.telefono }} · {{ haceTexto(v.renovado, ahora) }} · se borra {{ faltaTexto(v.vence, ahora) }}</span>
                 </div>
                 <div class="panel-fila-acciones">
                   <NuxtLink v-if="enMapa(v.lat, v.lng)" :to="enMapa(v.lat, v.lng)!" target="_blank" class="btn btn-suave">Ver</NuxtLink>
-                  <button type="button" class="btn btn-suave" @click="abrirEdicion({ objeto: 'vehiculo', id: v.id, tipo: v.tipo, capacidad: v.capacidad, zona: v.zona, horario: v.horario, contacto: v.contacto, telefono: v.telefono })">Editar</button>
+                  <button type="button" class="btn btn-suave" @click="abrirEdicion({ objeto: 'vehiculo', id: v.id, tipo: v.tipo, capacidad: v.capacidad, zona: v.zona, horario: v.horario, contacto: v.contacto, telefono: v.telefono, vence: v.vence })">Editar</button>
                   <button type="button" class="btn btn-suave" @click="accion('vehiculo', v.id, 'ocultar')">Quitar</button>
                 </div>
               </li>
@@ -1059,13 +1059,13 @@ onMounted(async () => {
               <li v-for="h in mapaPagina.hogares" :key="`h${h.id}`" class="panel-fila">
                 <span class="marca-hogar" :class="{ alerta: !h.luz || h.aguaCasa === 'adentro' || h.agua === 'no' }" aria-hidden="true" />
                 <div class="panel-fila-texto">
-                  <strong>{{ nombreDistrito(h.distritoId) }} · {{ haceTexto(h.creado, ahora) }}</strong>
+                  <strong>{{ nombreDistrito(h.distritoId) }} · {{ haceTexto(h.creado, ahora) }} · se borra {{ faltaTexto(h.vence, ahora) }}</strong>
                   <span>{{ resumenHogar(h) }}</span>
                   <span v-if="h.comentario || h.telefono" class="secundario"><template v-if="h.comentario">“{{ h.comentario }}” · </template><template v-if="h.telefono">{{ h.telefono }} · </template>{{ ESTADO_COMENTARIO[h.comentarioEstado ?? 'pendiente'] }}</span>
                 </div>
                 <div class="panel-fila-acciones">
                   <NuxtLink :to="enMapa(h.lat, h.lng)!" target="_blank" class="btn btn-suave">Ver</NuxtLink>
-                  <button type="button" class="btn btn-suave" @click="abrirEdicion({ objeto: 'hogar', id: h.id, luz: h.luz, luzDesde: h.luzDesde, agua: h.agua, aguaCasa: h.aguaCasa, senal: h.senal, operadora: h.operadora, comentario: h.comentario, telefono: h.telefono })">Editar</button>
+                  <button type="button" class="btn btn-suave" @click="abrirEdicion({ objeto: 'hogar', id: h.id, luz: h.luz, luzDesde: h.luzDesde, agua: h.agua, aguaCasa: h.aguaCasa, senal: h.senal, operadora: h.operadora, comentario: h.comentario, telefono: h.telefono, vence: h.vence })">Editar</button>
                   <button type="button" class="btn btn-suave" @click="accion('hogar', h.id, 'ocultar')">Quitar</button>
                 </div>
               </li>
@@ -1080,7 +1080,7 @@ onMounted(async () => {
                 </div>
                 <div class="panel-fila-acciones">
                   <NuxtLink v-if="enMapa(o.lat, o.lng)" :to="enMapa(o.lat, o.lng)!" target="_blank" class="btn btn-suave">Ver</NuxtLink>
-                  <button type="button" class="btn btn-suave" @click="abrirEdicion({ objeto: 'oficial', id: o.id, tipo: o.tipo, titulo: o.titulo, detalle: o.detalle, fuente: o.fuente, fuenteUrl: o.fuenteUrl })">Editar</button>
+                  <button type="button" class="btn btn-suave" @click="abrirEdicion({ objeto: 'oficial', id: o.id, tipo: o.tipo, titulo: o.titulo, detalle: o.detalle, fuente: o.fuente, fuenteUrl: o.fuenteUrl, vence: o.vigenteHasta })">Editar</button>
                   <button type="button" class="btn btn-suave" @click="accion('oficial', o.id, 'ocultar')">Retirar</button>
                 </div>
               </li>
