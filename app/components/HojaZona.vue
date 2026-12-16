@@ -39,12 +39,12 @@ const fotos = useFotos('hogar', () => {
   const campo = z.tipo === 'barrio' ? 'b' : 'd'
   return props.hogares.filter((h) => h[campo] === z.id).map((h) => h.id)
 })
-// Comentarios aprobados por la moderación, el más nuevo primero
+// Comentarios y números aprobados por la moderación, el más nuevo primero
 const comentarios = computed(() => {
   const z = props.zona
   if (!z) return []
   const campo = z.tipo === 'barrio' ? 'b' : 'd'
-  return props.hogares.filter((h) => h[campo] === z.id && h.comentario).sort((a, b) => b.t.localeCompare(a.t))
+  return props.hogares.filter((h) => h[campo] === z.id && (h.comentario || h.contacto)).sort((a, b) => b.t.localeCompare(a.t))
 })
 const distrito = computed(() => (props.zona?.tipo === 'barrio' ? distritoPorId(props.zona.id.slice(0, 4))?.nombre : null))
 

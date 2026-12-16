@@ -26,6 +26,7 @@ interface HogarMod {
   luz: boolean; luzDesde: string | null; agua: 'si' | 'poca' | 'no'; aguaCasa: 'no' | 'calle' | 'adentro'
   senal: 'buena' | 'intermitente' | 'sin'; operadora: (typeof OPERADORAS)[number]; comentario: string | null
   comentarioEstado: 'pendiente' | 'aprobada' | 'rechazada' | null
+  telefono: string | null
 }
 interface Cola {
   revision: VehiculoMod[]
@@ -124,7 +125,7 @@ const denuncias = computed(() => (cola.value?.revision ?? []).filter((v) => !ocu
 const sinVerificar = computed(() => (cola.value?.sinVerificar ?? []).filter((v) => !ocultos.has(clave('vehiculo', v.id)) && !resueltos.has(clave('vehiculo', v.id))))
 const riesgoPendiente = computed(() => (cola.value?.riesgo ?? []).filter((p) => p.aVerificar && !ocultos.has(clave('riesgo', p.id)) && !resueltos.has(clave('riesgo', p.id))))
 const fotosPendientes = computed(() => (cola.value?.fotos ?? []).filter((f) => f.estado === 'pendiente' && !ocultos.has(clave('foto', f.id)) && !resueltos.has(clave('foto', f.id))))
-const comentariosPendientes = computed(() => (cola.value?.hogares ?? []).filter((h) => h.comentario && h.comentarioEstado === 'pendiente' && !ocultos.has(clave('hogar', h.id)) && !ocultos.has(clave('comentario', h.id)) && !resueltos.has(clave('comentario', h.id))))
+const comentariosPendientes = computed(() => (cola.value?.hogares ?? []).filter((h) => (h.comentario || h.telefono) && h.comentarioEstado === 'pendiente' && !ocultos.has(clave('hogar', h.id)) && !ocultos.has(clave('comentario', h.id)) && !resueltos.has(clave('comentario', h.id))))
 const pendientes = computed(() => fotosPendientes.value.length + comentariosPendientes.value.length + denuncias.value.length + sinVerificar.value.length + riesgoPendiente.value.length)
 
 type ItemRevisar =
@@ -870,12 +871,13 @@ onMounted(async () => {
                 </div>
               </article>
               <article v-else-if="item.tipo === 'comentario'" class="panel-tarjeta">
-                <p class="panel-tipo">Comentario de un hogar · {{ nombreDistrito(item.dato.distritoId) }} · {{ haceTexto(item.dato.creado, ahora) }}</p>
-                <h2>“{{ item.dato.comentario }}”</h2>
+                <p class="panel-tipo">{{ item.dato.comentario ? 'Comentario' : 'Número de contacto' }} de un hogar · {{ nombreDistrito(item.dato.distritoId) }} · {{ haceTexto(item.dato.creado, ahora) }}</p>
+                <h2>{{ item.dato.comentario ? `“${item.dato.comentario}”` : 'Dejó su número, sin comentario' }}</h2>
                 <p class="secundario">{{ resumenHogar(item.dato) }}</p>
-                <p class="secundario">Si trae teléfono, apellido o dirección exacta, editalo antes de publicar. Rechazá insultos o cosas que no tengan que ver.</p>
+                <a v-if="item.dato.telefono" :href="`tel:${item.dato.telefono}`" class="panel-tel"><PhPhoneCall :size="18" aria-hidden="true" /> {{ item.dato.telefono }}</a>
+                <p class="secundario">Si el texto trae teléfono, apellido o dirección exacta, editalo antes de publicar. Rechazá insultos o cosas que no tengan que ver.<template v-if="item.dato.telefono"> Al publicar, los vecinos van a poder pedir ese número: si parece de otra persona, borralo desde Editar.</template></p>
                 <div class="panel-botones tres">
-                  <button type="button" class="btn btn-suave" @click="abrirEdicion({ objeto: 'hogar', id: item.dato.id, luz: item.dato.luz, luzDesde: item.dato.luzDesde, agua: item.dato.agua, aguaCasa: item.dato.aguaCasa, senal: item.dato.senal, operadora: item.dato.operadora, comentario: item.dato.comentario })">Editar</button>
+                  <button type="button" class="btn btn-suave" @click="abrirEdicion({ objeto: 'hogar', id: item.dato.id, luz: item.dato.luz, luzDesde: item.dato.luzDesde, agua: item.dato.agua, aguaCasa: item.dato.aguaCasa, senal: item.dato.senal, operadora: item.dato.operadora, comentario: item.dato.comentario, telefono: item.dato.telefono })">Editar</button>
                   <button type="button" class="btn btn-suave" @click="accion('comentario', item.dato.id, 'ocultar')">Rechazar</button>
                   <button type="button" class="btn btn-tinta" @click="accion('comentario', item.dato.id, 'aprobar')">Publicar</button>
                 </div>
@@ -1059,11 +1061,11 @@ onMounted(async () => {
                 <div class="panel-fila-texto">
                   <strong>{{ nombreDistrito(h.distritoId) }} · {{ haceTexto(h.creado, ahora) }}</strong>
                   <span>{{ resumenHogar(h) }}</span>
-                  <span v-if="h.comentario" class="secundario">“{{ h.comentario }}” · {{ ESTADO_COMENTARIO[h.comentarioEstado ?? 'pendiente'] }}</span>
+                  <span v-if="h.comentario || h.telefono" class="secundario"><template v-if="h.comentario">“{{ h.comentario }}” · </template><template v-if="h.telefono">{{ h.telefono }} · </template>{{ ESTADO_COMENTARIO[h.comentarioEstado ?? 'pendiente'] }}</span>
                 </div>
                 <div class="panel-fila-acciones">
                   <NuxtLink :to="enMapa(h.lat, h.lng)!" target="_blank" class="btn btn-suave">Ver</NuxtLink>
-                  <button type="button" class="btn btn-suave" @click="abrirEdicion({ objeto: 'hogar', id: h.id, luz: h.luz, luzDesde: h.luzDesde, agua: h.agua, aguaCasa: h.aguaCasa, senal: h.senal, operadora: h.operadora, comentario: h.comentario })">Editar</button>
+                  <button type="button" class="btn btn-suave" @click="abrirEdicion({ objeto: 'hogar', id: h.id, luz: h.luz, luzDesde: h.luzDesde, agua: h.agua, aguaCasa: h.aguaCasa, senal: h.senal, operadora: h.operadora, comentario: h.comentario, telefono: h.telefono })">Editar</button>
                   <button type="button" class="btn btn-suave" @click="accion('hogar', h.id, 'ocultar')">Quitar</button>
                 </div>
               </li>

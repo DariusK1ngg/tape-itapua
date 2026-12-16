@@ -15,7 +15,7 @@ const emit = defineEmits<{ hogar: [id: number] }>()
       </p>
       <ListaComentarios :hogares="hogares" con-lugar @elegir="emit('hogar', $event)" />
       <p class="secundario comentarios-aclara">
-        Cada comentario lo leyó alguien de moderación antes de publicarlo. Los puntos están corridos unos 100 m de la casa real.
+        Alguien de moderación revisa cada comentario y cada número antes de publicarlo. Los puntos están corridos unos 100 m de la casa real.
       </p>
     </div>
   </Hoja>

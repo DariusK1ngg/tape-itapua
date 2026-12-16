@@ -206,8 +206,8 @@ function pintarRiesgo(puntos: RiesgoPublico[]) {
 }
 
 const puntosHogar = new Map<number, Leaflet.CircleMarker>()
-// Las casas con comentario llevan borde oscuro: se ve de lejos dónde alguien contó algo
-const estiloHogar = (h: HogarPublico): Leaflet.CircleMarkerOptions => h.comentario
+// Las casas con comentario o número llevan borde oscuro: se ve de lejos dónde alguien contó algo
+const estiloHogar = (h: HogarPublico): Leaflet.CircleMarkerOptions => h.comentario || h.contacto
   ? { radius: 7, weight: 2.5, color: '#13241a', fillColor: colorHogar(h), fillOpacity: 0.95 }
   : { radius: 6, weight: 2, color: '#ffffff', fillColor: colorHogar(h), fillOpacity: 0.95 }
 

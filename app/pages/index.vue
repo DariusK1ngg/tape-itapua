@@ -77,9 +77,9 @@ const vehiculos = computed(() => estado.value?.vehiculos ?? [])
 const vehiculosDistrito = computed(() => enDistrito(vehiculos.value, (v) => v.distritos.includes(distritoActual.value?.id ?? '')))
 const oficiales = computed(() => estado.value?.oficiales ?? [])
 const rutasDistrito = computed(() => enDistrito(rutas.value, (r) => r.d === distritoActual.value?.id))
-// Casas con comentario aprobado en el distrito que se mira (o en todo Itapúa), la más nueva primero
+// Casas con comentario o número aprobado en el distrito que se mira (o en todo Itapúa), la más nueva primero
 const comentariosLugar = computed(() =>
-  enDistrito(estado.value?.hogares ?? [], (h) => h.d === distritoActual.value?.id).filter((h) => h.comentario).sort((a, b) => b.t.localeCompare(a.t)),
+  enDistrito(estado.value?.hogares ?? [], (h) => h.d === distritoActual.value?.id).filter((h) => h.comentario || h.contacto).sort((a, b) => b.t.localeCompare(a.t)),
 )
 const hayComentarios = computed(() => capa.value === 'todo' && comentariosLugar.value.length > 0)
 const conteoPorDistrito = computed(() => {
@@ -398,7 +398,7 @@ useHead({
             <button type="button" class="comentarios-acceso" :tabindex="hayComentarios ? 0 : -1" @click="verComentarios = true">
               <span class="punto-comentario" aria-hidden="true" />
               <span>
-                <strong>{{ comentariosLugar.length === 1 ? 'Una familia dejó un comentario' : `${comentariosLugar.length} familias dejaron un comentario` }}</strong>
+                <strong>{{ comentariosLugar.length === 1 ? 'Una familia dejó' : `${comentariosLugar.length} familias dejaron` }} {{ comentariosLugar.every((h) => h.comentario) ? 'un comentario' : comentariosLugar.some((h) => h.comentario) ? 'un comentario o su número' : 'su número' }}</strong>
                 <span class="secundario"> · leer</span>
               </span>
             </button>

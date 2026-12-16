@@ -10,7 +10,7 @@ export type ItemEditable =
   | { objeto: 'ruta'; id: number; tipo: TipoRuta; comentario: string | null }
   | { objeto: 'ayuda'; id: number; nombre: string; tipos: TipoAyuda[]; detalle: string | null; horario: string | null }
   | { objeto: 'vehiculo'; id: number; tipo: TipoVehiculo; capacidad: string; zona: string; horario: string; contacto: 'whatsapp' | 'llamada'; telefono: string }
-  | { objeto: 'hogar'; id: number; luz: boolean; luzDesde: string | null; agua: 'si' | 'poca' | 'no'; aguaCasa: 'no' | 'calle' | 'adentro'; senal: 'buena' | 'intermitente' | 'sin'; operadora: (typeof OPERADORAS)[number]; comentario: string | null }
+  | { objeto: 'hogar'; id: number; luz: boolean; luzDesde: string | null; agua: 'si' | 'poca' | 'no'; aguaCasa: 'no' | 'calle' | 'adentro'; senal: 'buena' | 'intermitente' | 'sin'; operadora: (typeof OPERADORAS)[number]; comentario: string | null; telefono?: string | null }
   | { objeto: 'oficial'; id: number; tipo: TipoOficial; titulo: string; detalle: string | null; fuente: string; fuenteUrl: string }
   | { objeto: 'riesgo'; id: number; nombre: string; detalle: string; fuente: string }
 
@@ -40,6 +40,7 @@ const d = reactive({
   zona: '',
   contacto: 'whatsapp' as 'whatsapp' | 'llamada',
   telefono: '',
+  quitarTelefono: false,
   luz: 'si' as 'si' | 'no',
   luzDesde: 'hoy' as (typeof LUZ_DESDE)[number],
   agua: 'si' as 'si' | 'poca' | 'no',
@@ -77,6 +78,7 @@ watch(() => props.item, (it) => {
     d.senal = it.senal
     d.operadora = it.operadora
     d.comentario = it.comentario ?? ''
+    d.quitarTelefono = false
   } else if (it.objeto === 'oficial') {
     d.tipoOficial = it.tipo
     d.tituloOficial = it.titulo
@@ -115,6 +117,7 @@ function enviar() {
     emit('guardar', {
       objeto, id, luz: d.luz === 'si', luzDesde: d.luz === 'si' ? null : d.luzDesde,
       agua: d.agua, aguaCasa: d.aguaCasa, senal: d.senal, operadora: d.operadora, comentario: d.comentario,
+      quitarTelefono: d.quitarTelefono || undefined,
     })
   } else if (objeto === 'oficial') {
     emit('guardar', {
@@ -260,6 +263,10 @@ const operadoraTexto = computed({ get: () => d.operadora as string, set: (v) => 
           <span class="etiqueta">Comentario <span class="secundario">(opcional)</span></span>
           <textarea v-model="d.comentario" class="campo" rows="3" maxlength="140" />
         </label>
+        <label v-if="item.telefono" class="editar-quitar">
+          <input v-model="d.quitarTelefono" type="checkbox">
+          <span>Borrar el número de contacto ({{ item.telefono }})</span>
+        </label>
       </template>
 
       <template v-else-if="item.objeto === 'oficial'">
@@ -356,5 +363,19 @@ const operadoraTexto = computed({ get: () => d.operadora as string, set: (v) => 
 .editar-pie .btn {
   min-height: 48px;
   font-size: 16px;
+}
+</style>
+
+<style>
+.editar-quitar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+}
+.editar-quitar input {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--verde);
 }
 </style>

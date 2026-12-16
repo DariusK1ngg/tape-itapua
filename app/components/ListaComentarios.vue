@@ -30,9 +30,9 @@ function problemas(h: HogarPublico) {
     <li v-for="h in hogares" :key="h.id">
       <button type="button" class="comentario" @click="emit('elegir', h.id)">
         <span class="comentario-texto">
-          <span class="comentario-cita">“{{ h.comentario }}”</span>
+          <span class="comentario-cita">{{ h.comentario ? `“${h.comentario}”` : 'Dejó su número para que la contacten' }}</span>
           <span class="secundario">
-            <template v-if="conLugar && lugar(h)">{{ lugar(h) }} · </template>{{ haceTexto(h.t, ahora) }}<template v-if="problemas(h)"> · {{ problemas(h) }}</template>
+            <template v-if="conLugar && lugar(h)">{{ lugar(h) }} · </template>{{ haceTexto(h.t, ahora) }}<template v-if="problemas(h)"> · {{ problemas(h) }}</template><template v-if="h.comentario && h.contacto"> · dejó un número</template>
           </span>
         </span>
         <PhCaretRight :size="18" aria-hidden="true" />

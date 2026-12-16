@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {
-  PhCellSignalHigh, PhCellSignalMedium, PhCellSignalSlash, PhDrop, PhDropHalf, PhDropSlash, PhLightning, PhLightningSlash, PhWaves,
+  PhCellSignalHigh, PhCellSignalMedium, PhCellSignalSlash, PhDrop, PhDropHalf, PhDropSlash, PhLightning, PhLightningSlash, PhPhoneCall, PhWaves,
+  PhWhatsappLogo,
 } from '@phosphor-icons/vue'
 import type { Component } from 'vue'
 import { calcularSemaforo, haceTexto, SEMAFORO } from '#shared/reglas'
@@ -23,6 +24,34 @@ const color = computed(() => {
   const { indice } = calcularSemaforo([props.hogar])
   return indice >= SEMAFORO.rojo ? COLOR_SEMAFORO.rojo : indice >= SEMAFORO.amarillo ? COLOR_SEMAFORO.amarillo : COLOR_SEMAFORO.verde
 })
+
+const telefono = ref<string | null>(null)
+const pidiendo = ref(false)
+const error = ref<string | null>(null)
+watch(() => props.hogar?.id, () => {
+  telefono.value = null
+  error.value = null
+})
+const enlace = computed(() => {
+  if (!telefono.value) return null
+  return props.hogar?.contacto === 'whatsapp' ? `https://wa.me/${telefono.value.replace(/^0/, '595')}` : `tel:${telefono.value}`
+})
+const ver = (n: string) => (n.startsWith('09') ? `${n.slice(0, 4)} ${n.slice(4, 7)} ${n.slice(7)}` : n)
+
+async function contactar() {
+  const id = props.hogar?.id
+  if (!id || pidiendo.value) return
+  pidiendo.value = true
+  error.value = null
+  try {
+    const r = await $fetch<{ telefono: string }>(`/api/hogar/${id}/contacto`, { method: 'POST', body: { dispositivo: useDispositivo() } })
+    if (props.hogar?.id === id) telefono.value = r.telefono
+  } catch (e) {
+    if (props.hogar?.id === id) error.value = (e as { data?: { statusMessage?: string } }).data?.statusMessage ?? 'No se pudo traer el número. Revisá la señal.'
+  } finally {
+    pidiendo.value = false
+  }
+}
 
 const DESDE: Record<string, string> = { horas: 'desde hace unas horas', hoy: 'desde hoy', ayer: 'desde ayer', dias: 'desde hace días' }
 
@@ -69,6 +98,23 @@ const zona = computed(() => {
       </p>
 
       <blockquote v-if="hogar.comentario" class="detalle-comentario hogar-comentario">“{{ hogar.comentario }}”</blockquote>
+
+      <div v-if="hogar.contacto" class="hogar-contacto">
+        <Transition name="hogar-numero" mode="out-in">
+          <a v-if="enlace" :href="enlace" class="btn btn-tinta" target="_blank" rel="noopener">
+            <PhWhatsappLogo v-if="hogar.contacto === 'whatsapp'" :size="22" aria-hidden="true" />
+            <PhPhoneCall v-else :size="22" aria-hidden="true" />
+            {{ ver(telefono!) }}
+          </a>
+          <button v-else type="button" class="btn btn-tinta" :disabled="pidiendo" @click="contactar">
+            <PhWhatsappLogo v-if="hogar.contacto === 'whatsapp'" :size="22" aria-hidden="true" />
+            <PhPhoneCall v-else :size="22" aria-hidden="true" />
+            {{ pidiendo ? 'Buscando…' : hogar.contacto === 'whatsapp' ? 'Contactar por WhatsApp' : 'Contactar por llamada' }}
+          </button>
+        </Transition>
+        <p v-if="error" class="aviso-error" role="alert">{{ error }}</p>
+        <p class="secundario hogar-aclara">La familia dejó su número para que la ayuden. No está verificado: no mandes plata ni des datos tuyos.</p>
+      </div>
 
       <ul class="hogar-estados" role="list">
         <li v-for="e in estados" :key="e.texto" :class="{ mal: e.mal }">
@@ -126,6 +172,18 @@ const zona = computed(() => {
 }
 .hogar-estados li.mal svg {
   color: var(--tinta);
+}
+.hogar-contacto {
+  display: grid;
+  gap: 8px;
+}
+.hogar-numero-enter-active,
+.hogar-numero-leave-active {
+  transition: opacity var(--t-corta) var(--ease);
+}
+.hogar-numero-enter-from,
+.hogar-numero-leave-to {
+  opacity: 0;
 }
 .hogar-aclara {
   margin: 0;

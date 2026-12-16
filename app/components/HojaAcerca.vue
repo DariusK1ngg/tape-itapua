@@ -47,7 +47,7 @@ const distrito = computed(() => distritoPorId(props.distritoId))
         está libre, se cierra. Cuando un tramo no tiene avisos, quiere decir que nadie reportó nada reciente, no que se pueda pasar.
       </p>
       <p>
-        No pedimos nombre ni teléfono. Las casas se muestran a unos 100 m de su lugar real. Los comentarios de los hogares y las
+        No pedimos nombre, y dejar un teléfono es opcional. Las casas se muestran a unos 100 m de su lugar real. Los comentarios de los hogares y las
         fotos se publican solo después de que los revisa alguien de moderación. Las fotos salen sin la ubicación que guarda el
         celular y se borran cuando vence el aviso o a los 7 días. <NuxtLink to="/privacidad">Todo sobre privacidad</NuxtLink>.
       </p>

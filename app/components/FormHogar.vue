@@ -17,7 +17,10 @@ const f = useState('form:hogar', () => ({
   senal: undefined as 'buena' | 'intermitente' | 'sin' | undefined,
   operadora: undefined as 'Tigo' | 'Personal' | 'Claro' | undefined,
   comentario: '',
+  contacto: 'whatsapp' as 'whatsapp' | 'llamada',
+  telefono: '',
 }))
+const conTelefono = computed(() => !!f.value.telefono.trim())
 const web = ref('')
 const estadoEnvio = ref<EstadoEnvio>('listo')
 const foto = ref<Blob | null>(null)
@@ -44,6 +47,8 @@ async function mandar() {
     senal: f.value.senal,
     operadora: f.value.operadora,
     comentario: f.value.comentario || undefined,
+    telefono: conTelefono.value ? f.value.telefono : undefined,
+    contacto: conTelefono.value ? f.value.contacto : undefined,
     web: web.value || undefined,
   }
   if (!f.value.luz || !f.value.agua || !f.value.aguaCasa || !f.value.senal || !f.value.operadora) {
@@ -72,6 +77,7 @@ async function mandar() {
   localStorage.setItem('tape:ultimoHogar', String(Date.now()))
   setTimeout(() => {
     f.value.comentario = ''
+    f.value.telefono = ''
     estadoEnvio.value = 'listo'
     foto.value = null
     if (mensajeFoto) avisarEnMapa(mensajeFoto)
@@ -161,11 +167,25 @@ async function mandar() {
     </fieldset>
 
     <label class="grupo">
-      <span class="etiqueta">Algo más <span class="secundario">(opcional)</span></span>
+      <span class="etiqueta">¿Necesitás algo o querés contar algo? <span class="secundario">(opcional)</span></span>
       <textarea v-model="f.comentario" class="campo" rows="2" maxlength="140" placeholder="Ej.: el agua llegó a la vereda en la calle Mallorquín" />
       <span class="contador secundario" aria-live="polite">{{ f.comentario.length }}/140</span>
-      <span class="secundario comentario-aviso">Otros vecinos lo pueden leer en el mapa después de que lo revisa la moderación. No pongas tu número ni tu dirección exacta.</span>
+      <span class="secundario comentario-aviso">Otros vecinos lo pueden leer en el mapa después de que lo revisa la moderación. No escribas acá tu número ni tu dirección exacta.</span>
     </label>
+
+    <fieldset class="grupo">
+      <legend class="etiqueta">Si necesitás ayuda, ¿a qué número te contactan? <span class="secundario">(opcional)</span></legend>
+      <Opciones
+        v-model="f.contacto"
+        etiqueta="Forma de contacto"
+        :opciones="[
+          { valor: 'whatsapp', texto: 'WhatsApp' },
+          { valor: 'llamada', texto: 'Llamada' },
+        ]"
+      />
+      <input v-model="f.telefono" class="campo" type="tel" inputmode="tel" maxlength="20" placeholder="0981 123 456" autocomplete="tel" aria-label="Tu número">
+      <p class="secundario comentario-aviso">No se ve en el mapa. Después de que lo revisa la moderación, aparece solo cuando alguien toca "Contactar" en tu casa. Se borra en un día o dos.</p>
+    </fieldset>
 
     <input v-model="web" class="trampa" name="web" tabindex="-1" autocomplete="off" aria-hidden="true">
 
@@ -174,7 +194,7 @@ async function mandar() {
     <ElegirFoto v-model="foto" />
 
     <p v-if="error" class="aviso-error" role="alert">{{ error }}</p>
-    <p class="nota secundario">No pedimos nombre ni teléfono. En el mapa tu casa se ve como un punto aproximado (unos 100 m).</p>
+    <p class="nota secundario">No pedimos nombre, y el teléfono es opcional. En el mapa tu casa se ve como un punto aproximado (unos 100 m).</p>
     <BotonEnviar :estado="estadoEnvio" texto="Enviar cómo estoy" />
   </form>
 </template>
@@ -187,6 +207,7 @@ async function mandar() {
   margin-top: 4px;
 }
 .comentario-aviso {
+  margin: 0;
   font-size: 14px;
 }
 </style>
