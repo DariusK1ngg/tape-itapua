@@ -1,6 +1,6 @@
 import { createApp, h, type Component } from 'vue'
 import {
-  PhBarricade, PhBatteryCharging, PhBed, PhBowlFood, PhBridge, PhCloudLightning, PhDrop, PhJeep, PhLightningSlash,
+  PhBarricade, PhBatteryCharging, PhBed, PhBowlFood, PhBridge, PhCarProfile, PhCloudLightning, PhDrop, PhJeep, PhLightningSlash,
   PhPackage, PhPath, PhRoadHorizon, PhToilet, PhTractor, PhTree, PhTruck, PhWarning, PhWaves, PhWifiHigh, PhBoat,
 } from '@phosphor-icons/vue'
 import type { TipoAyuda, TipoOficial, TipoRuta, TipoVehiculo } from '#shared/constantes'
@@ -13,6 +13,7 @@ export const ICONO_RUTA: Record<TipoRuta, Component> = {
   puente: PhBridge,
   arbol: PhTree,
   tierra: PhPath,
+  choque: PhCarProfile,
 }
 
 export const ICONO_AYUDA: Record<TipoAyuda, Component> = {

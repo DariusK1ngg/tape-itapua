@@ -68,6 +68,15 @@ async function mandar() {
       <Opciones v-model="f.tipo" etiqueta="¿Qué pasa en el camino?" :opciones="tipos" :columnas="1" />
     </fieldset>
 
+    <Despliegue :abierto="f.tipo === 'choque'">
+      <div class="aviso-peligro">
+        <p class="aviso-peligro-texto">
+          Si hay alguien herido o atrapado, <strong>llamá primero</strong>. Este mapa no avisa a los bomberos ni a la policía.
+        </p>
+        <Llamadas :distrito-id="lugar ? distritoEn(lugar.lat, lugar.lng)?.id : null" compacto />
+      </div>
+    </Despliegue>
+
     <label class="grupo">
       <span class="etiqueta">Detalle <span class="secundario">(opcional)</span></span>
       <textarea

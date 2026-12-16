@@ -46,8 +46,8 @@ describe('hogarSchema', () => {
 })
 
 describe('rutaSchema y votos', () => {
-  it('acepta los cinco tipos', () => {
-    for (const tipo of ['agua', 'cortado', 'puente', 'arbol', 'tierra']) {
+  it('acepta todos los tipos', () => {
+    for (const tipo of ['agua', 'cortado', 'puente', 'arbol', 'tierra', 'choque']) {
       expect(rutaSchema.safeParse({ dispositivo, ...encarnacion, tipo }).success).toBe(true)
     }
     expect(rutaSchema.safeParse({ dispositivo, ...encarnacion, tipo: 'libre' }).success).toBe(false)

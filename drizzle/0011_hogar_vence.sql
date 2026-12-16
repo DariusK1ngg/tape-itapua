@@ -1,0 +1,1 @@
+ALTER TABLE "reportes_hogar" ADD COLUMN "vence" timestamp with time zone;

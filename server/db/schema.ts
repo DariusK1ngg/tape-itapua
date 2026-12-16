@@ -7,7 +7,7 @@ export const aguaEnum = pgEnum('agua', ['si', 'poca', 'no'])
 export const aguaCasaEnum = pgEnum('agua_casa', ['no', 'calle', 'adentro'])
 export const senalEnum = pgEnum('senal', ['buena', 'intermitente', 'sin'])
 export const operadoraEnum = pgEnum('operadora', ['Tigo', 'Personal', 'Claro'])
-export const tipoRutaEnum = pgEnum('tipo_ruta', ['agua', 'cortado', 'puente', 'arbol', 'tierra'])
+export const tipoRutaEnum = pgEnum('tipo_ruta', ['agua', 'cortado', 'puente', 'arbol', 'tierra', 'choque'])
 export const votoEnum = pgEnum('voto_ruta', ['sigue', 'libre'])
 export const rolEnum = pgEnum('rol', ['moderador', 'admin'])
 export const contactoEnum = pgEnum('contacto', ['whatsapp', 'llamada'])
@@ -38,6 +38,8 @@ export const reportesHogar = pgTable('reportes_hogar', {
   // Nunca sale en el estado público ni en los datos abiertos: solo por /contacto
   telefono: varchar({ length: 12 }),
   contacto: contactoEnum(),
+  // Null: dura 24 h desde creado. Con fecha: la puso la moderación.
+  vence: timestamp({ withTimezone: true }),
   origen: varchar({ length: 16 }).notNull().default('formulario'),
   oculto: boolean().notNull().default(false),
 }, (t) => [
@@ -139,6 +141,8 @@ export const puntosAyuda = pgTable('puntos_ayuda', {
   fuenteUrl: text(),
   confirmaciones: integer().notNull().default(0),
   noEsta: integer().notNull().default(0),
+  // Null hasta que un vecino lo confirma o la moderación le cambia la duración; antes se deduce de vence
+  confirmado: timestamp({ withTimezone: true }),
   cerrado: boolean().notNull().default(false),
   oculto: boolean().notNull().default(false),
 }, (t) => [index('ayuda_vence_idx').on(t.vence)])

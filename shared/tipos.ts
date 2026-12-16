@@ -112,6 +112,7 @@ export interface FotoPublica {
 export const NOMBRE_TIPO_RUTA: Record<TipoRuta, string> = {
   agua: 'Agua sobre la calzada',
   cortado: 'Ruta o camino cortado',
+  choque: 'Choque o accidente',
   puente: 'Puente dañado o sobrepasado',
   arbol: 'Árbol o cable caído',
   tierra: 'Camino de tierra intransitable',

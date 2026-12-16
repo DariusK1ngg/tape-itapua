@@ -71,6 +71,20 @@
       "when": 1797415041167,
       "tag": "0009_telefono_hogar",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797415915880,
+      "tag": "0010_choque_y_duracion",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797416153136,
+      "tag": "0011_hogar_vence",
+      "breakpoints": true
     }
   ]
 }
