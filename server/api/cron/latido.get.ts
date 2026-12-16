@@ -5,6 +5,7 @@ export default defineEventHandler(async (event) => {
   if (!(await permitir('cron', 3600, 4))) return { ok: true, salteado: true }
   const { sql } = usarDb()
   await sql`delete from limites where ventana < now() - interval '1 day'`
+  await sql`update reportes_hogar set telefono = null, contacto = null where telefono is not null and creado < now() - interval '24 hours'`
   const viejas = await sql<{ archivo: string }[]>`
     delete from fotos f
     where f.creado < now() - interval '7 days'

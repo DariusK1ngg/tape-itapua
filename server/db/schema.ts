@@ -10,6 +10,7 @@ export const operadoraEnum = pgEnum('operadora', ['Tigo', 'Personal', 'Claro'])
 export const tipoRutaEnum = pgEnum('tipo_ruta', ['agua', 'cortado', 'puente', 'arbol', 'tierra'])
 export const votoEnum = pgEnum('voto_ruta', ['sigue', 'libre'])
 export const rolEnum = pgEnum('rol', ['moderador', 'admin'])
+export const contactoEnum = pgEnum('contacto', ['whatsapp', 'llamada'])
 // Revisión de fotos y de comentarios de hogares
 export const estadoFotoEnum = pgEnum('estado_foto', ['pendiente', 'aprobada', 'rechazada'])
 
@@ -32,8 +33,11 @@ export const reportesHogar = pgTable('reportes_hogar', {
   senal: senalEnum().notNull(),
   operadora: operadoraEnum().notNull(),
   comentario: varchar({ length: 140 }),
-  // Null si no hay comentario. Sale en el mapa solo después de que la moderación lo aprueba.
+  // Revisión del comentario y del teléfono; null si no dejó ninguno de los dos. Sale en el mapa solo después de que la moderación lo aprueba.
   comentarioEstado: estadoFotoEnum(),
+  // Nunca sale en el estado público ni en los datos abiertos: solo por /contacto
+  telefono: varchar({ length: 12 }),
+  contacto: contactoEnum(),
   origen: varchar({ length: 16 }).notNull().default('formulario'),
   oculto: boolean().notNull().default(false),
 }, (t) => [
@@ -114,7 +118,6 @@ export const registroModeracion = pgTable('registro_moderacion', {
 export const tipoAyudaEnum = pgEnum('tipo_ayuda', ['albergue', 'agua', 'carga', 'internet', 'comida', 'bano', 'donaciones'])
 export const votoAyudaEnum = pgEnum('voto_ayuda', ['sigue', 'no_esta'])
 export const tipoVehiculoEnum = pgEnum('tipo_vehiculo', ['camion', 'camioneta', 'tractor', 'lancha', 'bote', 'moto_agua'])
-export const contactoEnum = pgEnum('contacto', ['whatsapp', 'llamada'])
 export const motivoDenunciaEnum = pgEnum('motivo_denuncia', ['cobra', 'no_responde', 'otro'])
 export const tipoOficialEnum = pgEnum('tipo_oficial', ['corte', 'ruta_cerrada', 'ruta_habilitada', 'albergue', 'alerta'])
 

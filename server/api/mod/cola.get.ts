@@ -25,7 +25,7 @@ export default defineEventHandler(async (event) => {
       'hogares', coalesce((select json_agg(x) from (
         select id, creado, lat, lng, distrito_id as "distritoId", barrio_id as "barrioId",
           luz, luz_desde as "luzDesde", agua, agua_casa as "aguaCasa", senal, operadora, comentario,
-          comentario_estado as "comentarioEstado"
+          comentario_estado as "comentarioEstado", telefono
         from reportes_hogar where creado > now() - interval '24 hours' and not oculto
         order by creado desc limit 200) x), '[]'),
       'riesgo', coalesce((select json_agg(x) from (

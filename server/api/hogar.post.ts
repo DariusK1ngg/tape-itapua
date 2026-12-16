@@ -23,7 +23,9 @@ export default defineEventHandler(async (event) => {
       senal: d.senal,
       operadora: d.operadora,
       comentario: d.comentario ?? null,
-      comentarioEstado: d.comentario ? 'pendiente' : null,
+      comentarioEstado: d.comentario || d.telefono ? 'pendiente' : null,
+      telefono: d.telefono ?? null,
+      contacto: d.telefono ? (d.contacto ?? 'whatsapp') : null,
     })
     .returning()
   const publico = (await hogarVigente(d.dispositivo)) ?? hogarPublico(fila!)

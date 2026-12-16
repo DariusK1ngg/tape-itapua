@@ -18,6 +18,8 @@ const fila = {
   operadora: 'Tigo' as const,
   comentario: 'Mi número es 0981 123 456',
   comentarioEstado: 'pendiente' as const,
+  telefono: null,
+  contacto: null,
   origen: 'formulario',
   oculto: false,
 }
@@ -39,9 +41,35 @@ describe('datos públicos de hogares', () => {
   })
 
   it('muestra solo el comentario aprobado que se le pasa', () => {
-    const conComentario = hogarPublico(fila, 'El camino está intransitable')
+    const conComentario = hogarPublico(fila, { texto: 'El camino está intransitable', contacto: null })
     expect(conComentario.comentario).toBe('El camino está intransitable')
     expect(JSON.stringify(conComentario)).not.toContain('0981')
+  })
+})
+
+describe('hogar con teléfono de contacto', () => {
+  const conTelefono = { ...fila, telefono: '0981555444', contacto: 'whatsapp' as const }
+
+  it('sin comentario aprobado no dice que hay teléfono', () => {
+    const p = hogarPublico(conTelefono)
+    expect(p).not.toHaveProperty('contacto')
+    expect(JSON.stringify(p)).not.toContain('555')
+  })
+
+  it('aprobado, dice cómo contactar pero no muestra el número', () => {
+    const p = hogarPublico(conTelefono, { texto: 'Necesitamos agua', contacto: 'whatsapp' })
+    expect(p.contacto).toBe('whatsapp')
+    expect(p).not.toHaveProperty('telefono')
+    expect(JSON.stringify(p)).not.toContain('555')
+  })
+})
+
+describe('hogar con teléfono y sin comentario', () => {
+  it('aprobado, muestra el contacto y ningún comentario', () => {
+    const p = hogarPublico({ ...fila, comentario: null, telefono: '0981555444', contacto: 'llamada' as const }, { texto: null, contacto: 'llamada' })
+    expect(p.contacto).toBe('llamada')
+    expect(p).not.toHaveProperty('comentario')
+    expect(JSON.stringify(p)).not.toContain('555')
   })
 })
 

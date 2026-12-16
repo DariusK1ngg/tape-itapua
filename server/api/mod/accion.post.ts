@@ -44,7 +44,7 @@ async function accionComentario(event: H3Event, m: Moderador, id: number, accion
   const [c] = await sql<{ dispositivo: string; antes: string }[]>`
     update reportes_hogar set comentario_estado = ${nuevo}
     from (select id, comentario_estado as antes from reportes_hogar where id = ${id}) a
-    where reportes_hogar.id = a.id and reportes_hogar.comentario is not null and reportes_hogar.comentario_estado <> ${nuevo}
+    where reportes_hogar.id = a.id and (reportes_hogar.comentario is not null or reportes_hogar.telefono is not null) and reportes_hogar.comentario_estado <> ${nuevo}
     returning reportes_hogar.dispositivo, a.antes`
   if (!c) throw createError({ statusCode: 404, statusMessage: 'Ese comentario ya fue revisado' })
   await registrar(m, accion === 'aprobar' ? 'aprobar' : c.antes === 'aprobada' ? 'quitar' : 'rechazar', 'comentario', id)

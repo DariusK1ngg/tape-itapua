@@ -12,6 +12,8 @@ export interface HogarPublico extends DatoHogar {
   op: string
   luzDesde: string | null
   comentario?: string
+  // Solo dice cómo se lo puede contactar; el número se pide aparte
+  contacto?: 'whatsapp' | 'llamada'
 }
 
 export interface RutaPublica {

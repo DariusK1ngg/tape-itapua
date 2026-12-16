@@ -74,8 +74,11 @@ export default defineEventHandler(async (event) => {
         senal: d.senal,
         operadora: d.operadora,
         comentario: d.comentario,
+        ...(d.quitarTelefono ? { telefono: null, contacto: null } : {}),
         // Editar no publica: un comentario sin revisar sigue esperando a que lo aprueben
-        comentarioEstado: d.comentario ? sql`coalesce(${schema.reportesHogar.comentarioEstado}, 'pendiente')` : null,
+        comentarioEstado: d.comentario
+          ? sql`coalesce(${schema.reportesHogar.comentarioEstado}, 'pendiente')`
+          : d.quitarTelefono ? null : sql`case when ${schema.reportesHogar.telefono} is not null then ${schema.reportesHogar.comentarioEstado} end`,
       })
       .where(eq(schema.reportesHogar.id, d.id))
       .returning()
@@ -94,6 +97,7 @@ export default defineEventHandler(async (event) => {
         operadora: fila.operadora,
         comentario: fila.comentario,
         comentarioEstado: fila.comentarioEstado,
+        telefono: fila.telefono,
       },
     }
   }

@@ -1,0 +1,26 @@
+import { z } from 'zod'
+import { dispositivoSoloSchema } from '#shared/esquemas'
+
+// Único lugar donde sale el teléfono de un vecino: el del último comentario aprobado de esa casa, con límite por celular y por IP
+export default defineEventHandler(async (event) => {
+  setHeader(event, 'Cache-Control', 'no-store')
+  const id = z.coerce.number().int().positive().safeParse(getRouterParam(event, 'id'))
+  if (!id.success) throw createError({ statusCode: 400, statusMessage: 'Reporte inválido' })
+  const d = await leerValidado(event, dispositivoSoloSchema)
+  if (!d) throw createError({ statusCode: 400, statusMessage: 'Pedido inválido' })
+  const ip = hashIp(event)
+  const [porCelular, porIp] = await permitirVarios([
+    { clave: `c:${d.dispositivo}`, segundos: 600, maximo: 10 },
+    { clave: `ci:${ip}`, segundos: 600, maximo: 60 },
+  ])
+  if (!porCelular || !porIp) throw createError({ statusCode: 429, statusMessage: 'Pediste muchos contactos seguidos. Esperá unos minutos.' })
+  const { sql } = usarDb()
+  const [c] = await sql<{ telefono: string | null }[]>`
+    select c.telefono from reportes_hogar c, reportes_hogar h
+    where h.id = ${id.data} and not h.oculto and h.creado > now() - interval '24 hours'
+      and c.dispositivo = h.dispositivo and c.comentario_estado = 'aprobada' and not c.oculto
+      and c.creado > now() - interval '24 hours'
+    order by c.creado desc limit 1`
+  if (!c?.telefono) throw createError({ statusCode: 404, statusMessage: 'Esta familia ya no tiene un número publicado.' })
+  return { telefono: c.telefono }
+})

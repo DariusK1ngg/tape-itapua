@@ -26,6 +26,11 @@ describe('hogarSchema', () => {
     expect(r.comentario).toBeUndefined()
   })
 
+  it('acepta un teléfono sin comentario y rechaza uno mal escrito', () => {
+    expect(hogarSchema.parse({ ...base, telefono: '+595 981 123 456' }).telefono).toBe('0981123456')
+    expect(hogarSchema.safeParse({ ...base, telefono: '12345' }).success).toBe(false)
+  })
+
   it('rechaza operadoras y valores inventados', () => {
     expect(hogarSchema.safeParse({ ...base, operadora: 'Vox' }).success).toBe(false)
     expect(hogarSchema.safeParse({ ...base, agua: 'mucha' }).success).toBe(false)

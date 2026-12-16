@@ -12,8 +12,10 @@ type FilaAyuda = typeof puntosAyuda.$inferSelect
 type FilaVehiculo = typeof vehiculos.$inferSelect
 type FilaOficial = typeof avisosOficiales.$inferSelect
 
-// `comentario` va solo si lo aprobó la moderación: la fila trae el comentario sin revisar y nunca se copia de ahí
-export function hogarPublico(r: FilaHogar, comentario?: string | null): HogarPublico {
+type ComentarioAprobado = { texto: string | null; contacto: 'whatsapp' | 'llamada' | null }
+
+// `aprobado` va solo si lo aprobó la moderación: la fila trae el comentario sin revisar y nunca se copia de ahí
+export function hogarPublico(r: FilaHogar, aprobado?: ComentarioAprobado | null): HogarPublico {
   return {
     id: Number(r.id),
     t: fecha(r.creado).toISOString(),
@@ -27,14 +29,16 @@ export function hogarPublico(r: FilaHogar, comentario?: string | null): HogarPub
     aguaCasa: r.aguaCasa,
     senal: r.senal,
     op: r.operadora,
-    ...(comentario ? { comentario } : {}),
+    ...(aprobado?.texto ? { comentario: aprobado.texto } : {}),
+    ...(aprobado?.contacto ? { contacto: aprobado.contacto } : {}),
   }
 }
 
 // Último comentario aprobado del mismo celular en las últimas 24 h: así un "volvió la luz" no borra lo que contó antes
 // La consulta de afuera tiene que llamar `h` a reportes_hogar
 const comentarioAprobado = (sql: ReturnType<typeof usarDb>['sql']) => sql`(
-  select c.comentario from reportes_hogar c
+  select json_build_object('texto', c.comentario, 'contacto', case when c.telefono is not null then c.contacto end)
+  from reportes_hogar c
   where c.dispositivo = h.dispositivo and c.comentario_estado = 'aprobada' and not c.oculto
     and c.creado > now() - interval '24 hours'
   order by c.creado desc limit 1)`
@@ -42,7 +46,7 @@ const comentarioAprobado = (sql: ReturnType<typeof usarDb>['sql']) => sql`(
 // Cómo se ve ahora en el mapa la casa de un celular, para avisar por Realtime
 export async function hogarVigente(dispositivo: string): Promise<HogarPublico | null> {
   const { sql } = usarDb()
-  const [h] = await sql<(FilaHogar & { comentarioPublico: string | null })[]>`
+  const [h] = await sql<(FilaHogar & { comentarioPublico: ComentarioAprobado | null })[]>`
     select h.id, h.creado, h.lat, h.lng, h.distrito_id as "distritoId", h.barrio_id as "barrioId", h.luz, h.luz_desde as "luzDesde",
       h.agua, h.agua_casa as "aguaCasa", h.senal, h.operadora, ${comentarioAprobado(sql)} as "comentarioPublico"
     from reportes_hogar h
@@ -179,7 +183,7 @@ export async function leerEstado(): Promise<Estado> {
   type Riesgo = { id: number; nombre: string; detalle: string; lat: number; lng: number; distritoId: string; ruta: string | null; aVerificar: boolean }
   return {
     generado: new Date().toISOString(),
-    hogares: (e.hogares as (FilaHogar & { comentarioPublico: string | null })[]).map((h) => hogarPublico(h, h.comentarioPublico)),
+    hogares: (e.hogares as (FilaHogar & { comentarioPublico: ComentarioAprobado | null })[]).map((h) => hogarPublico(h, h.comentarioPublico)),
     rutas: (e.rutas as FilaRuta[]).map(rutaPublica),
     riesgo: (e.riesgo as Riesgo[]).map(
       (p): RiesgoPublico => ({ id: p.id, nombre: p.nombre, detalle: p.detalle, lat: p.lat, lng: p.lng, d: p.distritoId, ruta: p.ruta, aVerificar: p.aVerificar }),

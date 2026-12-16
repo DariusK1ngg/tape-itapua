@@ -19,6 +19,12 @@ const comentario = z
   .optional()
   .transform((v) => (v ? v : undefined))
 
+// Teléfono paraguayo: 09xx xxx xxx o fijo con código de área. Se guarda sin espacios.
+export const telefonoSchema = z
+  .string()
+  .transform((v) => v.replace(/[\s().-]/g, '').replace(/^\+?595/, '0'))
+  .pipe(z.string().regex(/^0\d{8,9}$/, 'Escribí el número con el código: 0981 123 456 o 071 204 600'))
+
 // Campo trampa: las personas no lo ven; si viene con algo, es un bot.
 const trampa = z.string().max(0).optional()
 
@@ -34,6 +40,8 @@ export const hogarSchema = z
     senal: z.enum(['buena', 'intermitente', 'sin']),
     operadora: z.enum(OPERADORAS),
     comentario,
+    telefono: telefonoSchema.optional(),
+    contacto: z.enum(['whatsapp', 'llamada']).optional(),
     web: trampa,
   })
   .refine((d) => d.luz || d.luzDesde, { message: 'Contanos desde cuándo no hay luz', path: ['luzDesde'] })
@@ -70,12 +78,6 @@ export function pidePeligro(texto: string | undefined | null): boolean {
   const t = texto.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
   return PALABRAS_PELIGRO.some((p) => t.includes(p))
 }
-
-// Teléfono paraguayo: 09xx xxx xxx o fijo con código de área. Se guarda sin espacios.
-export const telefonoSchema = z
-  .string()
-  .transform((v) => v.replace(/[\s().-]/g, '').replace(/^\+?595/, '0'))
-  .pipe(z.string().regex(/^0\d{8,9}$/, 'Escribí el número con el código: 0981 123 456 o 071 204 600'))
 
 const texto = (max: number, msg?: string) =>
   z.string().trim().max(max, msg ?? `Máximo ${max} caracteres`)
@@ -194,6 +196,7 @@ export const editarModSchema = z.discriminatedUnion('objeto', [
     senal: z.enum(['buena', 'intermitente', 'sin']),
     operadora: z.enum(OPERADORAS),
     comentario: opcional(140),
+    quitarTelefono: z.boolean().optional(),
   }),
   z.object({
     objeto: z.literal('oficial'),
