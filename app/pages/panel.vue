@@ -226,11 +226,13 @@ function avisar(texto: string, deshacer?: () => void) {
   tTostada = setTimeout(() => (tostada.value = null), 6000)
 }
 
-async function refrescar() {
+async function refrescar(silencioso?: boolean | Event) {
+  const callado = silencioso === true
   error.value = null
   cargando.value = true
   try {
     const r = await api<RespuestaCola>('/api/mod/cola')
+    sesion.value = true
     if (r.yo) {
       yo.value = { email: r.yo.email, rol: r.yo.rol }
       debeCambiarClave.value = Boolean(r.yo.debeCambiarClave)
@@ -270,7 +272,9 @@ async function refrescar() {
     }
   } catch (e) {
     yo.value = null
-    error.value = sesion.value ? mensajeDe(e) : null
+    const estado = (e as { statusCode?: number; status?: number }).statusCode ?? (e as { status?: number }).status
+    if (estado === 401) sesion.value = false
+    error.value = callado && estado === 401 ? null : mensajeDe(e)
   } finally {
     cargando.value = false
   }
@@ -403,7 +407,7 @@ async function guardarClave() {
   const yaTenia = conClave.value
   const eraObligatoria = debeCambiarClave.value
   try {
-    const r = await ponerClave(nuevaClave.value)
+    const r = await ponerClave(nuevaClave.value, repetirClave.value)
     if (!r.ok) {
       errorClave.value = mensajeErrorClave(r.error_code)
       return
@@ -507,30 +511,44 @@ async function publicar() {
   publicando.value = true
   try {
     if (que.value === 'aviso') {
-      await api('/api/mod/oficial', {
+      const r = await api<{ ok: true; oficial?: { id: number; tipo: TipoOficial; titulo: string; detalle: string | null; fuente: string; fuenteUrl: string; lat: number | null; lng: number | null; d: string | null; vigenteHasta: string } }>('/api/mod/oficial', {
         method: 'POST',
         body: {
           tipo: form.tipo, titulo: form.titulo, detalle: form.detalle || undefined, fuente: form.fuente, fuenteUrl: form.fuenteUrl,
           lat: punto.value?.lat, lng: punto.value?.lng, distritoId: form.distritoId || undefined, horasVigencia: Number(form.horas),
         },
       })
+      if (r.oficial && cola.value) {
+        const o = r.oficial
+        cola.value.oficiales.unshift({
+          id: Number(o.id), tipo: o.tipo, titulo: o.titulo, detalle: o.detalle, fuente: o.fuente, fuenteUrl: o.fuenteUrl,
+          lat: o.lat, lng: o.lng, distritoId: o.d, vigenteHasta: o.vigenteHasta,
+        })
+      }
     } else if (que.value === 'riesgo') {
-      await api('/api/mod/riesgo', {
+      const r = await api<{ ok: true; riesgo?: Cola['riesgo'][number] }>('/api/mod/riesgo', {
         method: 'POST',
         body: { nombre: form.nombre, detalle: form.detalle, fuente: form.origen || undefined, ...punto.value },
       })
+      if (r.riesgo && cola.value) cola.value.riesgo.push(r.riesgo)
     } else {
-      await api('/api/mod/albergue', {
+      const r = await api<{ ok: true; ayuda?: { id: number; nombre: string; tipos: TipoAyuda[]; detalle: string | null; horario: string | null; oficial: boolean; lat: number; lng: number; d: string | null; vence: string } }>('/api/mod/albergue', {
         method: 'POST',
         body: { nombre: form.nombre, detalle: form.detalle || undefined, fuente: form.fuente, fuenteUrl: form.fuenteUrl, ...punto.value },
       })
+      if (r.ayuda && cola.value) {
+        const a = r.ayuda
+        cola.value.ayuda.unshift({
+          id: Number(a.id), nombre: a.nombre, tipos: a.tipos, detalle: a.detalle, horario: a.horario, oficial: a.oficial,
+          lat: a.lat, lng: a.lng, distritoId: a.d, vence: a.vence,
+        })
+      }
     }
     Object.assign(form, { titulo: '', nombre: '', detalle: '', fuenteUrl: '', origen: '' })
     punto.value = null
     publicado.value = true
     setTimeout(() => (publicado.value = false), 1800)
     avisar(PUBLICADO[que.value])
-    refrescar()
   } catch (e) {
     error.value = mensajeDe(e)
   } finally {
@@ -562,8 +580,8 @@ async function cerrarSesion() {
 }
 
 onMounted(async () => {
-  cargar()
-  if (sesion.value) await refrescar()
+  await cargar()
+  await refrescar(true)
   iniciando.value = false
 })
 </script>

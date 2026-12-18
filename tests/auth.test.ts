@@ -27,10 +27,10 @@ describe('autenticación del panel', () => {
     expect(mensajeErrorIngreso(null)).toBe('No se pudo entrar. Revisá los datos o probá en un rato.')
   })
 
-  it('traduce los errores del enlace al correo', () => {
+  it('traduce los errores del enlace al correo sin revelar si el correo existe', () => {
     expect(mensajeErrorEnlace('over_email_send_rate_limit')).toBe(MENSAJE_LIMITE_CORREO)
     expect(mensajeErrorEnlace('over_request_rate_limit')).toBe('Demasiados intentos. Esperá unos minutos.')
-    expect(mensajeErrorEnlace('otp_disabled')).toBe('Ese correo no tiene permiso de moderación.')
+    expect(mensajeErrorEnlace('otp_disabled')).toBe('No se pudo mandar el enlace. Revisá el correo o probá en un rato.')
     expect(mensajeErrorEnlace('otra_cosa')).not.toContain('otra_cosa')
   })
 

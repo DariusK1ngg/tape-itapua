@@ -12,9 +12,14 @@ export default defineEventHandler(async (event) => {
   const ipHash = await controlarEnvio(event, d.dispositivo, 'v')
   const { sql, db } = usarDb()
 
-  const [previo] = await sql`
-    select 1 from votos_ruta where ruta_id = ${id.data} and dispositivo = ${d.dispositivo} and creado > now() - interval '3 hours' limit 1`
-  if (previo) throw createError({ statusCode: 409, statusMessage: 'Ya avisaste sobre este tramo hace poco.' })
+  const [previo] = await sql<{ porDispositivo: boolean; porIp: number }[]>`
+    select
+      exists(select 1 from votos_ruta where ruta_id = ${id.data} and dispositivo = ${d.dispositivo} and creado > now() - interval '3 hours') as "porDispositivo",
+      (select count(*)::int from votos_ruta where ruta_id = ${id.data} and ip_hash = ${ipHash} and voto = ${d.voto} and creado > now() - interval '3 hours') as "porIp"`
+  const topeIp = d.voto === 'libre' ? 1 : 3
+  if (previo?.porDispositivo || (previo?.porIp ?? 0) >= topeIp) {
+    throw createError({ statusCode: 409, statusMessage: 'Ya avisaste sobre este tramo hace poco.' })
+  }
 
   const ahora = new Date()
   const fila = await db.transaction(async (tx) => {

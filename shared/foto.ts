@@ -40,6 +40,7 @@ export function limpiarJpeg(b: Uint8Array): Uint8Array {
       return unir(partes)
     }
     const largo = (b[i + 2]! << 8) | b[i + 3]!
+    if (largo < 2) throw new Error('JPEG dañado')
     const fin = i + 2 + largo
     if (fin > b.length) throw new Error('JPEG dañado')
     const metadato = (marca >= 0xe1 && marca <= 0xef) || marca === 0xfe
@@ -51,20 +52,27 @@ export function limpiarJpeg(b: Uint8Array): Uint8Array {
 
 // WebP: se tiran los bloques EXIF y XMP y se apagan sus banderas en el encabezado extendido
 export function limpiarWebp(b: Uint8Array): Uint8Array {
+  if (b.length < 20) throw new Error('WebP dañado')
   const partes: Uint8Array[] = []
+  let tieneImagen = false
   let i = 12
   while (i + 8 <= b.length) {
     const tipo = ascii(b, i, 4)
-    const largo = b[i + 4]! | (b[i + 5]! << 8) | (b[i + 6]! << 16) | (b[i + 7]! << 24)
+    const largo = (b[i + 4]! | (b[i + 5]! << 8) | (b[i + 6]! << 16) | (b[i + 7]! << 24)) >>> 0
     const fin = i + 8 + largo + (largo % 2)
-    if (fin > b.length + 1) throw new Error('WebP dañado')
+    if (fin <= i || fin > b.length + 1) throw new Error('WebP dañado')
     if (tipo !== 'EXIF' && tipo !== 'XMP ') {
+      if (tipo === 'VP8 ' || tipo === 'VP8L') tieneImagen = true
       const bloque = b.slice(i, Math.min(fin, b.length))
-      if (tipo === 'VP8X') bloque[8] = bloque[8]! & ~0x0c
+      if (tipo === 'VP8X') {
+        if (bloque.length < 18) throw new Error('WebP dañado')
+        bloque[8] = bloque[8]! & ~0x0c
+      }
       partes.push(bloque)
     }
     i = fin
   }
+  if (!tieneImagen || !partes.length) throw new Error('WebP sin imagen')
   const cuerpo = unir(partes)
   const salida = new Uint8Array(12 + cuerpo.length)
   salida.set(b.subarray(0, 12))

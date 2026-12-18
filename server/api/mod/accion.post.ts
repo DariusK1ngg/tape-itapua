@@ -31,9 +31,9 @@ async function accionFoto(event: H3Event, m: Moderador, id: number, accion: stri
     from (select id, estado as antes from fotos where id = ${id}) a
     where fotos.id = a.id and fotos.estado <> 'rechazada' returning archivo, a.antes`
   if (!f) throw createError({ statusCode: 404, statusMessage: 'Esa foto ya no está' })
-  await borrarFotos(event, [f.archivo]).catch((e) => console.warn('No se pudo borrar la foto', (e as Error).message))
   await registrar(m, f.antes === 'aprobada' ? 'quitar' : 'rechazar', 'foto', id)
-  if (f.antes === 'aprobada') await avisar(event, 'foto_fin', { id })
+  enSegundoPlano(event, borrarFotos(event, [f.archivo]).catch((e) => console.warn('No se pudo borrar la foto', (e as Error).message)))
+  if (f.antes === 'aprobada') avisar(event, 'foto_fin', { id })
 }
 
 // Comentario de un hogar (el id es el del reporte): aprobar lo muestra al tocar la casa; ocultar lo saca y el reporte sigue
@@ -48,8 +48,7 @@ async function accionComentario(event: H3Event, m: Moderador, id: number, accion
     returning reportes_hogar.dispositivo, a.antes`
   if (!c) throw createError({ statusCode: 404, statusMessage: 'Ese comentario ya fue revisado' })
   await registrar(m, accion === 'aprobar' ? 'aprobar' : c.antes === 'aprobada' ? 'quitar' : 'rechazar', 'comentario', id)
-  const h = await hogarVigente(c.dispositivo)
-  if (h) await avisar(event, 'hogar', h)
+  enSegundoPlano(event, hogarVigente(c.dispositivo).then((h) => h && avisar(event, 'hogar', h)))
 }
 
 async function avisarRestaurado(event: H3Event, objeto: Exclude<keyof typeof TABLA, 'foto'>, id: number) {
@@ -112,9 +111,9 @@ export default defineEventHandler(async (event) => {
   }
   if (!filas.length) throw createError({ statusCode: 404, statusMessage: 'No se encontró el elemento' })
   await registrar(m, d.accion, d.objeto, d.id, d.detalle)
-  if (d.accion === 'ocultar') await avisar(event, `${d.objeto}_fin`, { id: d.id })
+  if (d.accion === 'ocultar') avisar(event, `${d.objeto}_fin`, { id: d.id })
   else if (d.accion === 'restaurar' || d.accion === 'verificar' || d.accion === 'confirmar') {
-    await avisarRestaurado(event, d.objeto, d.id)
+    enSegundoPlano(event, avisarRestaurado(event, d.objeto, d.id))
   }
   return { ok: true }
 })

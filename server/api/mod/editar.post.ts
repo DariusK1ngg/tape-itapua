@@ -102,13 +102,15 @@ export default defineEventHandler(async (event) => {
       .returning()
     if (!fila) throw createError({ statusCode: 404, statusMessage: 'No se encontró el reporte de hogar' })
     // Vale para toda la casa: el comentario o el número pueden estar en un reporte anterior del mismo celular
-    if (hasta) {
-      await db.update(schema.reportesHogar)
-        .set({ vence: hasta })
-        .where(sql`dispositivo = ${fila.dispositivo} and not oculto and coalesce(vence, creado + make_interval(hours => ${HOGAR.vidaHoras}::int)) > now()`)
-    }
-    await registrar(m, 'editar', 'hogar', d.id, detalle())
-    await avisar(event, 'hogar', (await hogarVigente(fila.dispositivo)) ?? hogarPublico(fila))
+    await Promise.all([
+      hasta
+        ? db.update(schema.reportesHogar)
+            .set({ vence: hasta })
+            .where(sql`dispositivo = ${fila.dispositivo} and not oculto and coalesce(vence, creado + make_interval(hours => ${HOGAR.vidaHoras}::int)) > now()`)
+        : Promise.resolve(),
+      registrar(m, 'editar', 'hogar', d.id, detalle()),
+    ])
+    enSegundoPlano(event, hogarVigente(fila.dispositivo).then((h) => avisar(event, 'hogar', h ?? hogarPublico(fila))))
     return {
       ok: true,
       item: {

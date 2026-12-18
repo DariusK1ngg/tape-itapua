@@ -15,8 +15,11 @@ export default defineEventHandler(async (event) => {
     from puntos_riesgo
     returning id`
   await registrar(m, 'publicar', 'riesgo', p!.id, d.nombre)
-  await avisar(event, 'riesgo', {
-    id: p!.id, nombre: d.nombre, detalle: d.detalle, lat: d.lat, lng: d.lng, d: lugar.distritoId, ruta: null, aVerificar: false,
+  const riesgo = {
+    id: p!.id, nombre: d.nombre, detalle: d.detalle, lat: d.lat, lng: d.lng, d: lugar.distritoId, ruta: null, fuente: d.fuente, aVerificar: false,
+  }
+  avisar(event, 'riesgo', {
+    id: riesgo.id, nombre: riesgo.nombre, detalle: riesgo.detalle, lat: riesgo.lat, lng: riesgo.lng, d: riesgo.d, ruta: null, aVerificar: false,
   })
-  return { ok: true }
+  return { ok: true, riesgo }
 })

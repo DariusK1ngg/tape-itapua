@@ -25,7 +25,9 @@ export function soloColumnas(conjunto: Conjunto, filas: Fila[]): Fila[] {
 
 function celda(v: Fila[string]): string {
   if (v === null || v === undefined) return ''
-  const s = Array.isArray(v) ? v.join(',') : String(v)
+  let s = Array.isArray(v) ? v.join(',') : String(v)
+  // Neutraliza inyección de fórmulas en Excel/Calc sin tocar números negativos (lat/lng)
+  if ((typeof v === 'string' || Array.isArray(v)) && /^[=+\-@\t\r]/.test(s)) s = `'${s}`
   return /[;"\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
 }
 

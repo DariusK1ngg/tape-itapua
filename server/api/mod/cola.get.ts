@@ -1,7 +1,7 @@
 import { HOGAR } from '#shared/reglas'
 // Una sola consulta en JSON (como /api/estado): evita 8+ viajes en serie al pooler de Supabase y devuelve `yo` en el mismo pedido.
 export default defineEventHandler(async (event) => {
-  const m = await requerirModerador(event)
+  const m = await requerirModerador(event, { permitirCambioClave: true })
   const yo = { email: m.email, rol: m.rol, debeCambiarClave: m.debeCambiarClave }
   if (m.debeCambiarClave) return { yo, cola: null }
 

@@ -7,7 +7,9 @@ const querySchema = z.object({
 
 export default defineEventHandler(async (event) => {
   await requerirModerador(event)
-  const q = querySchema.parse(getQuery(event))
+  const parsed = querySchema.safeParse(getQuery(event))
+  if (!parsed.success) throw createError({ statusCode: 400, statusMessage: 'Parámetros inválidos' })
+  const q = parsed.data
   const offset = (q.pagina - 1) * q.porPagina
   const { sql } = usarDb()
   const [fila] = await sql<{ r: { total: number; items: { creado: string; accion: string; objeto: string; objetoId: string; detalle: string | null }[] } }[]>`

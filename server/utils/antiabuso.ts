@@ -3,8 +3,13 @@ import type { H3Event } from 'h3'
 import type { ZodType } from 'zod'
 
 export function hashIp(event: H3Event): string {
-  const ip = getRequestIP(event, { xForwardedFor: true }) ?? 'sin-ip'
-  const sal = useRuntimeConfig(event).ipSalt || 'tape-itapua'
+  const ip =
+    getHeader(event, 'x-vercel-forwarded-for')?.split(',')[0]?.trim()
+    || getHeader(event, 'x-real-ip')?.trim()
+    || getRequestIP(event, { xForwardedFor: true })
+    || 'sin-ip'
+  const cfg = useRuntimeConfig(event)
+  const sal = cfg.ipSalt || (cfg.supabaseServiceRoleKey ? `ip:${cfg.supabaseServiceRoleKey}` : 'tape-itapua')
   return createHash('sha256').update(`${sal}:${ip}`).digest('hex').slice(0, 32)
 }
 

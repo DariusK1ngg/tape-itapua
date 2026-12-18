@@ -1,9 +1,25 @@
+import { timingSafeEqual } from 'node:crypto'
 import { HOGAR } from '#shared/reglas'
+
+function secretoValido(recibido: string, esperado: string): boolean {
+  const a = Buffer.from(recibido)
+  const b = Buffer.from(esperado)
+  return a.length === b.length && timingSafeEqual(a, b)
+}
+
 // Corre una vez por día (vercel.json). Mantiene viva la base del plan gratis, limpia contadores viejos
 // y borra las fotos cuyo aviso ya no está en el mapa, las pendientes de más de 2 días y todo lo de más de 7 días.
 export default defineEventHandler(async (event) => {
-  // Es una URL pública: como mucho unas pocas corridas por hora
-  if (!(await permitir('cron', 3600, 4))) return { ok: true, salteado: true }
+  setHeader(event, 'Cache-Control', 'no-store')
+  const secreto = process.env.CRON_SECRET
+  if (secreto) {
+    const auth = getHeader(event, 'authorization') ?? ''
+    if (!secretoValido(auth, `Bearer ${secreto}`)) {
+      throw createError({ statusCode: 401, statusMessage: 'No autorizado' })
+    }
+  } else if (!(await permitir('cron', 3600, 2))) {
+    return { ok: true, salteado: true }
+  }
   const { sql } = usarDb()
   await sql`delete from limites where ventana < now() - interval '1 day'`
   await sql`update reportes_hogar set telefono = null, contacto = null where telefono is not null and coalesce(vence, creado + make_interval(hours => ${HOGAR.vidaHoras}::int)) < now()`

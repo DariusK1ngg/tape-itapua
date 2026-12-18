@@ -4,6 +4,9 @@ import { reportesHogar } from '../../db/schema'
 export default defineEventHandler(async (event) => {
   const d = await leerValidado(event, rapidoSchema)
   if (!d) return { ok: true }
+  if (!(await permitir(`rap:${hashIp(event)}`, 600, 40))) {
+    throw createError({ statusCode: 429, statusMessage: 'Hay muchos envíos ahora. Probá de nuevo en unos minutos.' })
+  }
   const { sql, db } = usarDb()
   const [ultimo] = await sql<(typeof reportesHogar.$inferSelect)[]>`
     select lat, lng, distrito_id as "distritoId", barrio_id as "barrioId", luz, luz_desde as "luzDesde",

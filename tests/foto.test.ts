@@ -56,8 +56,20 @@ describe('fotos sin metadatos', () => {
     expect(tam).toBe(limpio.length - 8)
   })
 
-  it('un JPEG cortado no se acepta', () => {
+  it('un JPEG cortado o con segmento inválido no se acepta', () => {
     expect(() => limpiarJpeg(jpeg.slice(0, 12))).toThrow()
+    const jpegLargoCero = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x00, 0xff, 0xda, 0x00, 0x02, 0xff, 0xd9])
+    expect(() => limpiarJpeg(jpegLargoCero)).toThrow()
+  })
+
+  it('un WebP con tamaño negativo/desbordado o sin imagen se rechaza sin colgarse', () => {
+    // 0xFFFFFFF8 como int32 con signo era -8 y causaba bucle infinito
+    const webpMalicioso = new Uint8Array([
+      ...texto('RIFF'), 12, 0, 0, 0, ...texto('WEBP'),
+      ...texto('VP8 '), 0xf8, 0xff, 0xff, 0xff,
+    ])
+    expect(() => limpiarWebp(webpMalicioso)).toThrow()
+    expect(() => limpiarWebp(webp([bloque('EXIF', texto('solo exif'))]))).toThrow()
   })
 
   it('los datos de la foto llegan como texto y se validan', () => {
