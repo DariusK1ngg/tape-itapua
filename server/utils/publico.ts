@@ -153,7 +153,8 @@ export async function leerEstado(): Promise<Estado> {
             luz_desde as "luzDesde", agua, agua_casa as "aguaCasa", senal, operadora
           from reportes_hogar
           where coalesce(vence, creado + make_interval(hours => ${HOGAR.vidaHoras}::int)) > now() and not oculto
-          order by dispositivo, creado desc) h) x), '[]'),
+          order by dispositivo, creado desc) h
+        order by h.creado desc limit 5000) x), '[]'),
       'rutas', coalesce((select json_agg(x) from (
         select id, tipo, lat, lng, distrito_id as "distritoId", comentario, creado, actualizado, vence,
           confirmaciones, libres, riesgo_id as "riesgoId"

@@ -47,7 +47,7 @@ async function votar(voto: 'sigue' | 'no_esta') {
 
       <p v-if="punto.oficial" class="secundario ayuda-fuente">
         Cargado por la moderación con fuente oficial:
-        <a v-if="punto.fuenteUrl" :href="punto.fuenteUrl" target="_blank" rel="noopener">{{ punto.fuente }}</a>
+        <a v-if="punto.fuenteUrl" :href="punto.fuenteUrl" target="_blank" rel="noopener noreferrer">{{ punto.fuente }}</a>
         <template v-else>{{ punto.fuente }}</template>.
       </p>
       <template v-else>

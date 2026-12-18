@@ -105,7 +105,7 @@ const enlace = (c: Conjunto, f: string) => `/api/datos/${c}.${f}${distrito.value
 
         <section class="dat-api">
           <h2>API</h2>
-          <p>De solo lectura y sin clave. Las respuestas se guardan 60 segundos y hay un límite de 60 pedidos cada 10 minutos por conexión.</p>
+          <p>De solo lectura y sin clave. Las respuestas se guardan 60 segundos y hay un límite de 30 pedidos cada 10 minutos por conexión.</p>
           <pre class="dat-codigo">GET {{ sitio }}/api/datos/rutas.json?desde=2026-12-14&amp;distrito=0701
 GET {{ sitio }}/api/datos/barrios.geojson
 GET {{ sitio }}/api/estado</pre>

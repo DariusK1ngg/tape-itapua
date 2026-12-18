@@ -6,6 +6,7 @@ import { vehiculos } from '../../../db/schema'
 
 // Solo el mismo celular que lo publicó puede renovarlo
 export default defineEventHandler(async (event) => {
+  verificarOrigenPublico(event)
   const id = z.coerce.number().int().positive().safeParse(getRouterParam(event, 'id'))
   if (!id.success) throw createError({ statusCode: 400, statusMessage: 'Vehículo inválido' })
   const d = await leerValidado(event, dispositivoSoloSchema)

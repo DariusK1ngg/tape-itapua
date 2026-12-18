@@ -1,6 +1,8 @@
 import { resumirDistritos } from '#shared/resumen'
 import distritos from '#shared/datos/distritos.json'
 
+let cacheTramoVencido: { hasta: number; png: Buffer } | null = null
+
 // Imagen para la vista previa de WhatsApp: /og/distrito/0701.png, /og/barrio/07011042.png, /og/tramo/12.png, /og/itapua/estado.png
 export default defineEventHandler(async (event) => {
   const tipo = getRouterParam(event, 'tipo')
@@ -11,7 +13,7 @@ export default defineEventHandler(async (event) => {
   if (tipo === 'itapua' && id !== 'estado') {
     throw createError({ statusCode: 404, statusMessage: 'No encontrado' })
   }
-  if (!(await permitir(`og:${hashIp(event)}`, 60, 30))) {
+  if (!(await permitir(`og:${hashIp(event)}`, 60, 20))) {
     throw createError({ statusCode: 429, statusMessage: 'Demasiados pedidos' })
   }
   if (tipo === 'itapua' && id === 'estado') {
@@ -24,6 +26,14 @@ export default defineEventHandler(async (event) => {
   let svg: string
   if (tipo === 'tramo') {
     const { tramo, distrito } = await tramoDe(Number(id))
+    if (!tramo) {
+      setHeader(event, 'Content-Type', 'image/png')
+      setHeader(event, 'Cache-Control', 'public, max-age=300, s-maxage=300, stale-while-revalidate=600')
+      if (!cacheTramoVencido || cacheTramoVencido.hasta <= Date.now()) {
+        cacheTramoVencido = { hasta: Date.now() + 60_000, png: await aPng(svgTramo(null, 'Itapúa', ahora)) }
+      }
+      return cacheTramoVencido.png
+    }
     svg = svgTramo(tramo, distrito, ahora)
   } else {
     svg = svgZona(await resumenDe(tipo as 'distrito' | 'barrio', id), ahora)

@@ -17,12 +17,15 @@ export default defineEventHandler(async (event) => {
     if (!secretoValido(auth, `Bearer ${secreto}`)) {
       throw createError({ statusCode: 401, statusMessage: 'No autorizado' })
     }
+  } else if (!import.meta.dev) {
+    throw createError({ statusCode: 503, statusMessage: 'Cron no configurado' })
   } else if (!(await permitir('cron', 3600, 2))) {
     return { ok: true, salteado: true }
   }
   const { sql } = usarDb()
   await sql`delete from limites where ventana < now() - interval '1 day'`
   await sql`update reportes_hogar set telefono = null, contacto = null where telefono is not null and coalesce(vence, creado + make_interval(hours => ${HOGAR.vidaHoras}::int)) < now()`
+  await sql`update vehiculos set telefono = '' where telefono <> '' and vence < now() - interval '48 hours'`
   const viejas = await sql<{ archivo: string }[]>`
     delete from fotos f
     where f.creado < now() - interval '7 days'

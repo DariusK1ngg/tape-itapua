@@ -13,7 +13,7 @@ export function enSegundoPlano(event: H3Event, tarea: Promise<unknown>) {
 export function avisar(event: H3Event, tipo: string, payload: unknown) {
   const cfg = useRuntimeConfig(event)
   const url = cfg.public.supabaseUrl
-  const clave = cfg.supabaseServiceRoleKey
+  const clave = claveServicio(event)
   if (!url || !clave) return
   enSegundoPlano(
     event,

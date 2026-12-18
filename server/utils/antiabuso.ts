@@ -1,16 +1,37 @@
-import { createHash } from 'node:crypto'
+import { createHmac } from 'node:crypto'
 import type { H3Event } from 'h3'
 import type { ZodType } from 'zod'
 
 export function hashIp(event: H3Event): string {
   const ip =
     getHeader(event, 'x-vercel-forwarded-for')?.split(',')[0]?.trim()
-    || getHeader(event, 'x-real-ip')?.trim()
-    || getRequestIP(event, { xForwardedFor: true })
+    || (process.env.VERCEL ? getHeader(event, 'x-real-ip')?.trim() : undefined)
+    || getRequestIP(event, { xForwardedFor: Boolean(process.env.VERCEL) })
     || 'sin-ip'
-  const cfg = useRuntimeConfig(event)
-  const sal = cfg.ipSalt || (cfg.supabaseServiceRoleKey ? `ip:${cfg.supabaseServiceRoleKey}` : 'tape-itapua')
-  return createHash('sha256').update(`${sal}:${ip}`).digest('hex').slice(0, 32)
+  return createHmac('sha256', salIp(event)).update(ip).digest('hex').slice(0, 32)
+}
+
+export function verificarOrigenPublico(event: H3Event, exigirCabecera = false) {
+  if (event.method === 'GET' || event.method === 'HEAD') return
+  const fetchSite = getHeader(event, 'sec-fetch-site')
+  if (fetchSite && fetchSite !== 'same-origin' && fetchSite !== 'none') {
+    throw createError({ statusCode: 403, statusMessage: 'Pedido rechazado' })
+  }
+  const origin = getHeader(event, 'origin')
+  if (origin) {
+    const host = getRequestHost(event, { xForwardedHost: true })
+    try {
+      if (new URL(origin).host !== host) {
+        throw createError({ statusCode: 403, statusMessage: 'Origen no permitido' })
+      }
+    } catch (e) {
+      if ((e as { statusCode?: number }).statusCode === 403) throw e
+      throw createError({ statusCode: 403, statusMessage: 'Origen inválido' })
+    }
+  }
+  if (exigirCabecera && getHeader(event, 'x-requested-with') !== 'tape') {
+    throw createError({ statusCode: 403, statusMessage: 'Falta cabecera de seguridad' })
+  }
 }
 
 // Cuenta envíos por clave. La ventana arranca con el primer envío y dura `segundos`; recién al pasar
@@ -36,15 +57,22 @@ export async function permitir(clave: string, segundos: number, maximo: number):
 
 // Un envío por minuto por dispositivo. Por IP el tope es más alto porque
 // Tigo, Personal y Claro comparten la misma IP entre muchos celulares.
-export async function controlarEnvio(event: H3Event, dispositivo: string, tipo: string) {
+export async function controlarEnvio(
+  event: H3Event,
+  dispositivo: string,
+  tipo: string,
+  topeTipoIp?: { maximo: number; segundos?: number },
+) {
   const ip = hashIp(event)
-  const [porDispositivo, porIp, global] = await permitirVarios([
+  const reglas = [
     { clave: `d:${tipo}:${dispositivo}`, segundos: 60, maximo: 1 },
     { clave: `i:${ip}`, segundos: 600, maximo: 40 },
     { clave: 'global', segundos: 60, maximo: 600 },
-  ])
+    ...(topeTipoIp ? [{ clave: `i:${tipo}:${ip}`, segundos: topeTipoIp.segundos ?? 600, maximo: topeTipoIp.maximo }] : []),
+  ]
+  const [porDispositivo, porIp, global, porTipoIp = true] = await permitirVarios(reglas)
   if (!porDispositivo) throw createError({ statusCode: 429, statusMessage: 'Esperá un minuto antes de enviar otro reporte.' })
-  if (!porIp || !global) throw createError({ statusCode: 429, statusMessage: 'Hay muchos envíos ahora. Probá de nuevo en unos minutos.' })
+  if (!porIp || !global || !porTipoIp) throw createError({ statusCode: 429, statusMessage: 'Hay muchos envíos ahora. Probá de nuevo en unos minutos.' })
   return ip
 }
 

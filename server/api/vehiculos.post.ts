@@ -3,6 +3,7 @@ import { HORA, VEHICULO } from '#shared/reglas'
 import { vehiculos } from '../db/schema'
 
 export default defineEventHandler(async (event) => {
+  verificarOrigenPublico(event)
   const d = await leerValidado(event, vehiculoSchema)
   if (!d) return { ok: true }
   const ipHash = await controlarEnvio(event, d.dispositivo, 'vh')

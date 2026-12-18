@@ -25,6 +25,13 @@ export default defineEventHandler(async (event) => {
   const [rol] = await sql<{ rol: string }[]>`select rol from roles where usuario_id = ${usuario.id}`
   if (!rol) throw createError({ statusCode: 403, statusMessage: 'Tu usuario no tiene permiso de moderación.' })
 
-  guardarCookiesSesion(event, parsed.data)
-  return { ok: true, debeCambiarClave: usuario.debeCambiarClave }
+  // Valida y rota el refresh token para invalidar el que viajó en el fragmento de la URL
+  const rotada = await intercambiarRefreshToken(event, parsed.data.refreshToken)
+  if (!rotada || rotada.usuario.id !== usuario.id) {
+    throw createError({ statusCode: 401, statusMessage: 'El enlace venció. Pedí uno nuevo.' })
+  }
+
+  invalidarCacheToken(parsed.data.accessToken)
+  guardarCookiesSesion(event, rotada)
+  return { ok: true, debeCambiarClave: rotada.usuario.debeCambiarClave }
 })

@@ -147,7 +147,7 @@ const ESTADO: Record<string, string> = { rojo: 'Mayoría sin servicios', amarill
           <ul class="res-lista" role="list">
             <li v-for="o in r.oficiales" :key="o.id">
               <strong>{{ o.titulo }}</strong>
-              <span class="secundario">{{ NOMBRE_TIPO_OFICIAL[o.tipo] }} · {{ o.fuente }} · {{ horaPy(o.creado) }} · <a :href="o.fuenteUrl" target="_blank" rel="noopener">fuente</a></span>
+              <span class="secundario">{{ NOMBRE_TIPO_OFICIAL[o.tipo] }} · {{ o.fuente }} · {{ horaPy(o.creado) }} · <a :href="o.fuenteUrl" target="_blank" rel="noopener noreferrer">fuente</a></span>
             </li>
           </ul>
         </section>

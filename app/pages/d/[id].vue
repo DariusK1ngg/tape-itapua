@@ -2,8 +2,9 @@
 import { lineaSemaforo, lineaTramos, type ResumenZona } from '#shared/resumen'
 
 const ruta = useRoute()
-const id = String(ruta.params.id)
-const { data: r, error } = await useFetch<ResumenZona>(`/api/resumen/distrito/${id}`)
+const id = String(ruta.params.id ?? '')
+if (!/^07\d{2}$/.test(id)) throw createError({ statusCode: 404, statusMessage: 'No existe ese distrito de Itapúa', fatal: true })
+const { data: r, error } = await useFetch<ResumenZona>(`/api/resumen/distrito/${encodeURIComponent(id)}`)
 if (error.value || !r.value) throw createError({ statusCode: 404, statusMessage: 'No existe ese distrito de Itapúa', fatal: true })
 
 const sitio = useRuntimeConfig().public.siteUrl

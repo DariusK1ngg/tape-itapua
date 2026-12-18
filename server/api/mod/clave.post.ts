@@ -9,6 +9,10 @@ const esquema = z.object({
 export default defineEventHandler(async (event) => {
   const m = await requerirModerador(event, { permitirCambioClave: true })
 
+  if (!(await permitir(`mod-cl:${m.id}`, 600, 5))) {
+    throw createError({ statusCode: 429, statusMessage: 'Demasiados intentos', data: { error_code: 'over_request_rate_limit' } })
+  }
+
   const parsed = esquema.safeParse(await readBody(event).catch(() => null))
   if (!parsed.success) throw createError({ statusCode: 400, statusMessage: 'Datos inválidos' })
 
@@ -37,12 +41,13 @@ export default defineEventHandler(async (event) => {
   }
 
   // Si la marca de clave temporal estaba en app_metadata, también se limpia con la service role
-  if (cfg.supabaseServiceRoleKey) {
+  const serviceKey = claveServicio(event)
+  if (serviceKey) {
     await $fetch(`${cfg.public.supabaseUrl}/auth/v1/admin/users/${m.id}`, {
       method: 'PUT',
       headers: {
-        apikey: cfg.supabaseServiceRoleKey,
-        Authorization: `Bearer ${cfg.supabaseServiceRoleKey}`,
+        apikey: serviceKey,
+        Authorization: `Bearer ${serviceKey}`,
         'Content-Type': 'application/json',
       },
       body: { app_metadata: { debe_cambiar_clave: false } },
@@ -51,5 +56,6 @@ export default defineEventHandler(async (event) => {
   }
 
   invalidarCacheToken(m.token)
+  await registrar(m, 'cambiar_clave', 'usuario', m.id).catch(() => {})
   return { ok: true }
 })

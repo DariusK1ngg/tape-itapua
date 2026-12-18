@@ -6,13 +6,15 @@ const seg = (marca: number, datos: number[]) => [0xff, marca, ((datos.length + 2
 const texto = (s: string) => [...s].map((c) => c.charCodeAt(0))
 const contiene = (b: Uint8Array, s: string) => Buffer.from(b).includes(Buffer.from(s))
 
-// JPEG mínimo: SOI, APP0 (JFIF), APP1 (EXIF con GPS), comentario, tabla, SOS con datos y EOI
+// JPEG mínimo: SOI, APP0 (JFIF), APP1 (EXIF con GPS), comentario, DQT, SOF0, SOS con datos y EOI
+const sof0 = seg(0xc0, [8, 0, 1, 0, 1, 1, 1, 0x11, 0])
 const jpeg = new Uint8Array([
   0xff, 0xd8,
   ...seg(0xe0, texto('JFIF\0')),
   ...seg(0xe1, texto('Exif\0\0GPS-27.2894,-55.8232')),
   ...seg(0xfe, texto('Samsung SM-A515')),
   ...seg(0xdb, [0, 1, 2, 3]),
+  ...sof0,
   0xff, 0xda, 0x00, 0x04, 0x01, 0x02, 0x11, 0x22, 0x33, 0xff, 0xd9,
 ])
 
@@ -70,6 +72,44 @@ describe('fotos sin metadatos', () => {
     ])
     expect(() => limpiarWebp(webpMalicioso)).toThrow()
     expect(() => limpiarWebp(webp([bloque('EXIF', texto('solo exif'))]))).toThrow()
+  })
+
+  it('al JPEG le trunca datos después de EOI, limpia metadatos entre scans y rechaza sin SOF', () => {
+    const conCola = new Uint8Array([...jpeg, ...texto('<script>alert(1)</script>ExifGPS')])
+    const limpioCola = limpiarJpeg(conCola)
+    expect(contiene(limpioCola, 'script')).toBe(false)
+    expect(contiene(limpioCola, 'ExifGPS')).toBe(false)
+    expect([...limpioCola.slice(-2)]).toEqual([0xff, 0xd9])
+
+    const progresivo = new Uint8Array([
+      0xff, 0xd8,
+      ...sof0,
+      0xff, 0xda, 0x00, 0x04, 0x01, 0x02, 0x11, 0xff, 0x00, 0x22,
+      ...seg(0xe1, texto('Exif-tardio-GPS')),
+      ...seg(0xfe, texto('COM-tardio')),
+      0xff, 0xda, 0x00, 0x04, 0x01, 0x02, 0x33, 0x44,
+      0xff, 0xd9,
+    ])
+    const limpioProg = limpiarJpeg(progresivo)
+    expect(contiene(limpioProg, 'Exif-tardio')).toBe(false)
+    expect(contiene(limpioProg, 'COM-tardio')).toBe(false)
+    expect([...limpioProg.slice(-2)]).toEqual([0xff, 0xd9])
+
+    const sinSof = new Uint8Array([0xff, 0xd8, 0xff, 0xda, 0x00, 0x04, 0x01, 0x02, 0xaa, 0xff, 0xd9])
+    expect(() => limpiarJpeg(sinSof)).toThrow()
+  })
+
+  it('al WebP le saca ICCP y bloques desconocidos además de EXIF y XMP', () => {
+    const original = webp([
+      bloque('VP8X', [0x2c, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
+      bloque('ICCP', texto('DisplayP3-Apple')),
+      bloque('JUNK', texto('payload-oculto')),
+      bloque('VP8 ', [9, 9, 9, 9]),
+    ])
+    const limpio = limpiarWebp(original)
+    expect(contiene(limpio, 'DisplayP3')).toBe(false)
+    expect(contiene(limpio, 'payload-oculto')).toBe(false)
+    expect(limpio[20]! & 0x2c).toBe(0)
   })
 
   it('los datos de la foto llegan como texto y se validan', () => {

@@ -14,7 +14,7 @@ export default defineEventHandler(async (event) => {
             filter (where d.id is not null), '[]') as motivos
         from vehiculos v left join denuncias_vehiculo d on d.vehiculo_id = v.id
         where v.en_revision and not v.oculto
-        group by v.id order by v.denuncias desc, v.creado) x), '[]'),
+        group by v.id order by v.denuncias desc, v.creado limit 200) x), '[]'),
       'sinVerificar', coalesce((select json_agg(x) from (
         select id, tipo, capacidad, zona, horario, contacto, telefono, denuncias, creado, renovado, vence
         from vehiculos where not verificado and not oculto and not en_revision and vence > now()
@@ -31,7 +31,7 @@ export default defineEventHandler(async (event) => {
         order by creado desc limit 200) x), '[]'),
       'riesgo', coalesce((select json_agg(x) from (
         select id, nombre, detalle, lat, lng, fuente, a_verificar as "aVerificar"
-        from puntos_riesgo where activo order by a_verificar desc, id) x), '[]'),
+        from puntos_riesgo where activo order by a_verificar desc, id limit 200) x), '[]'),
       'rutas', coalesce((select json_agg(x) from (
         select id, tipo, comentario, lat, lng, distrito_id as "distritoId", actualizado, vence, confirmaciones, libres
         from reportes_ruta where vence > now() and not cerrado and not oculto
@@ -43,7 +43,7 @@ export default defineEventHandler(async (event) => {
       'oficiales', coalesce((select json_agg(x) from (
         select id, tipo, titulo, detalle, fuente, fuente_url as "fuenteUrl", lat, lng, distrito_id as "distritoId", vigente_hasta as "vigenteHasta"
         from avisos_oficiales where activo and vigente_hasta > now()
-        order by creado desc) x), '[]'),
+        order by creado desc limit 200) x), '[]'),
       'registro', coalesce((select json_agg(x) from (
         select creado, accion, objeto, objeto_id as "objetoId", detalle
         from registro_moderacion order by creado desc limit 20) x), '[]'),

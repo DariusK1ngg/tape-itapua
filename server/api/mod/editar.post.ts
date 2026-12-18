@@ -30,7 +30,7 @@ export default defineEventHandler(async (event) => {
       .returning()
     if (!fila) throw createError({ statusCode: 404, statusMessage: 'No se encontró el aviso de ruta' })
     await registrar(m, 'editar', 'ruta', d.id, detalle(d.comentario))
-    await avisar(event, 'ruta', rutaPublica(fila))
+    if (!fila.oculto && !fila.cerrado && fila.vence > new Date()) await avisar(event, 'ruta', rutaPublica(fila))
     return { ok: true, item: { id: Number(fila.id), tipo: fila.tipo, comentario: fila.comentario, vence: fila.vence.toISOString() } }
   }
 
@@ -45,7 +45,7 @@ export default defineEventHandler(async (event) => {
       .returning()
     if (!fila) throw createError({ statusCode: 404, statusMessage: 'No se encontró el punto de ayuda' })
     await registrar(m, 'editar', 'ayuda', d.id, detalle(d.nombre))
-    await avisar(event, 'ayuda', ayudaPublica(fila))
+    if (!fila.oculto && !fila.cerrado && fila.vence > new Date()) await avisar(event, 'ayuda', ayudaPublica(fila))
     return { ok: true, item: { id: Number(fila.id), nombre: fila.nombre, tipos: fila.tipos, detalle: fila.detalle, horario: fila.horario, vence: fila.vence.toISOString() } }
   }
 
@@ -65,7 +65,7 @@ export default defineEventHandler(async (event) => {
       .returning()
     if (!fila) throw createError({ statusCode: 404, statusMessage: 'No se encontró el vehículo' })
     await registrar(m, 'editar', 'vehiculo', d.id, detalle(`${d.capacidad} · ${d.zona}`))
-    await avisar(event, 'vehiculo', vehiculoPublico(fila))
+    if (!fila.oculto && !fila.enRevision && fila.vence > new Date()) await avisar(event, 'vehiculo', vehiculoPublico(fila))
     return {
       ok: true,
       item: {
@@ -110,7 +110,9 @@ export default defineEventHandler(async (event) => {
         : Promise.resolve(),
       registrar(m, 'editar', 'hogar', d.id, detalle()),
     ])
-    enSegundoPlano(event, hogarVigente(fila.dispositivo).then((h) => avisar(event, 'hogar', h ?? hogarPublico(fila))))
+    if (!fila.oculto) {
+      enSegundoPlano(event, hogarVigente(fila.dispositivo).then((h) => h && avisar(event, 'hogar', h)))
+    }
     return {
       ok: true,
       item: {
@@ -144,7 +146,7 @@ export default defineEventHandler(async (event) => {
       .returning()
     if (!fila) throw createError({ statusCode: 404, statusMessage: 'No se encontró el aviso oficial' })
     await registrar(m, 'editar', 'oficial', d.id, detalle(d.titulo))
-    await avisar(event, 'oficial', oficialPublico(fila))
+    if (fila.activo && fila.vigenteHasta > new Date()) await avisar(event, 'oficial', oficialPublico(fila))
     return {
       ok: true,
       item: {
@@ -166,15 +168,17 @@ export default defineEventHandler(async (event) => {
     .returning()
   if (!fila) throw createError({ statusCode: 404, statusMessage: 'No se encontró el punto de riesgo' })
   await registrar(m, 'editar', 'riesgo', d.id, d.nombre)
-  await avisar(event, 'riesgo', {
-    id: fila.id,
-    nombre: fila.nombre,
-    detalle: fila.detalle,
-    lat: fila.lat,
-    lng: fila.lng,
-    d: fila.distritoId,
-    ruta: fila.ruta,
-    aVerificar: fila.aVerificar,
-  })
+  if (fila.activo) {
+    await avisar(event, 'riesgo', {
+      id: fila.id,
+      nombre: fila.nombre,
+      detalle: fila.detalle,
+      lat: fila.lat,
+      lng: fila.lng,
+      d: fila.distritoId,
+      ruta: fila.ruta,
+      aVerificar: fila.aVerificar,
+    })
+  }
   return { ok: true, item: { id: Number(fila.id), nombre: fila.nombre, detalle: fila.detalle, fuente: fila.fuente } }
 })

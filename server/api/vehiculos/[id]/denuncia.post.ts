@@ -5,6 +5,7 @@ import { denunciarVehiculo } from '#shared/reglas'
 import { denunciasVehiculo, vehiculos } from '../../../db/schema'
 
 export default defineEventHandler(async (event) => {
+  verificarOrigenPublico(event)
   const id = z.coerce.number().int().positive().safeParse(getRouterParam(event, 'id'))
   if (!id.success) throw createError({ statusCode: 400, statusMessage: 'Vehículo inválido' })
   const d = await leerValidado(event, denunciaSchema)

@@ -27,7 +27,7 @@ const lista = computed(() =>
         <p class="secundario oficial-pie">
           {{ NOMBRE_TIPO_OFICIAL[o.tipo] }} · {{ o.fuente }} · publicado {{ haceTexto(o.creado, ahora) }}<template v-if="o.d"> · {{ distritoPorId(o.d)?.nombre }}</template> · vigente {{ faltaTexto(o.vigenteHasta, ahora).replace('en ', 'por ') }} más
         </p>
-        <a :href="o.fuenteUrl" target="_blank" rel="noopener" class="oficial-fuente">
+        <a :href="o.fuenteUrl" target="_blank" rel="noopener noreferrer" class="oficial-fuente">
           Ver la fuente <PhArrowSquareOut :size="18" aria-hidden="true" />
         </a>
       </li>

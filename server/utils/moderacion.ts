@@ -62,6 +62,10 @@ export function leerTokenCookie(event: H3Event): string | undefined {
   return getCookie(event, COOKIE_AT)
 }
 
+export function leerRefreshCookie(event: H3Event): string | undefined {
+  return getCookie(event, COOKIE_RT)
+}
+
 // Anti-CSRF para pedidos mutantes de moderación: bloquea peticiones cross-site y exige cabecera propia.
 export function verificarOrigenMod(event: H3Event) {
   if (event.method === 'GET' || event.method === 'HEAD') return
@@ -121,7 +125,10 @@ export async function verificarUsuarioAuth(event: H3Event, token: string): Promi
   return entrada
 }
 
-async function refrescarSesion(event: H3Event, refreshToken: string): Promise<{ token: string; usuario: EntradaCache } | null> {
+export async function intercambiarRefreshToken(
+  event: H3Event,
+  refreshToken: string,
+): Promise<{ accessToken: string; refreshToken: string; expiresIn: number; usuario: EntradaCache } | null> {
   const cfg = useRuntimeConfig(event)
   const r = await $fetch<{ access_token: string; refresh_token: string; expires_in: number; user?: UsuarioAuthRemoto }>(
     `${cfg.public.supabaseUrl}/auth/v1/token?grant_type=refresh_token`,
@@ -133,13 +140,19 @@ async function refrescarSesion(event: H3Event, refreshToken: string): Promise<{ 
     },
   ).catch(() => null)
   if (!r?.access_token || !r.refresh_token) return null
-  guardarCookiesSesion(event, { accessToken: r.access_token, refreshToken: r.refresh_token, expiresIn: r.expires_in })
   const usuario = r.user?.id
     ? { id: r.user.id, email: r.user.email, debeCambiarClave: necesitaCambioClave(r.user), hasta: Date.now() + TTL_CACHE_MS }
     : await verificarUsuarioAuth(event, r.access_token)
   if (!usuario) return null
-  cacheUsuarios.set(claveCache(r.access_token), usuario)
-  return { token: r.access_token, usuario }
+  return { accessToken: r.access_token, refreshToken: r.refresh_token, expiresIn: r.expires_in, usuario }
+}
+
+async function refrescarSesion(event: H3Event, refreshToken: string): Promise<{ token: string; usuario: EntradaCache } | null> {
+  const nueva = await intercambiarRefreshToken(event, refreshToken)
+  if (!nueva) return null
+  guardarCookiesSesion(event, nueva)
+  cacheUsuarios.set(claveCache(nueva.accessToken), nueva.usuario)
+  return { token: nueva.accessToken, usuario: nueva.usuario }
 }
 
 // Cada ruta de /api/mod/* llama a esto: valida CSRF, sesión (cookie HttpOnly o Bearer) y rol en `roles`.

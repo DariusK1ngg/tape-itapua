@@ -1,3 +1,11 @@
+const supabaseUrlBuild = process.env.NUXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || ''
+let supabaseHost = ''
+try {
+  if (supabaseUrlBuild) supabaseHost = new URL(supabaseUrlBuild).host
+} catch {}
+const cspSupabaseHttp = supabaseHost ? `https://${supabaseHost}` : 'https://*.supabase.co'
+const cspSupabaseWs = supabaseHost ? `wss://${supabaseHost}` : 'wss://*.supabase.co'
+
 export default defineNuxtConfig({
   compatibilityDate: '2026-12-01',
   devtools: { enabled: false },
@@ -25,10 +33,10 @@ export default defineNuxtConfig({
     },
   },
 
-  // Acepta los nombres que crea la integración Supabase de Vercel; NUXT_* tiene prioridad en tiempo de ejecución.
+  // Los secretos se leen en runtime (server/utils/config.ts) para que nunca queden embebidos en el build.
   runtimeConfig: {
-    supabaseServiceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY ?? '',
-    ipSalt: process.env.SUPABASE_JWT_SECRET ?? '',
+    supabaseServiceRoleKey: '',
+    ipSalt: '',
     public: {
       supabaseUrl: process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL ?? '',
       supabaseAnonKey: process.env.SUPABASE_ANON_KEY ?? process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? '',
@@ -60,9 +68,9 @@ export default defineNuxtConfig({
           "default-src 'self'",
           "script-src 'self' 'unsafe-inline'",
           "style-src 'self' 'unsafe-inline'",
-          "img-src 'self' data: blob: https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://*.tile.openstreetmap.fr https://*.supabase.co",
+          `img-src 'self' data: blob: https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://*.tile.openstreetmap.fr ${cspSupabaseHttp}`,
           "font-src 'self'",
-          "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://vitals.vercel-insights.com",
+          `connect-src 'self' ${cspSupabaseHttp} ${cspSupabaseWs} https://vitals.vercel-insights.com`,
           "worker-src 'self'",
           "manifest-src 'self'",
           "object-src 'none'",

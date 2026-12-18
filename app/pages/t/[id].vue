@@ -5,8 +5,9 @@ import { haceTexto, RUTA } from '#shared/reglas'
 import { NOMBRE_TIPO_RUTA, type RutaPublica } from '#shared/tipos'
 import { ICONO_RUTA } from '~/utils/iconos'
 
-const id = String(useRoute().params.id)
-const { data } = await useFetch<{ tramo: RutaPublica | null; distrito: string; fotos: number[] }>(`/api/resumen/tramo/${id}`)
+const id = String(useRoute().params.id ?? '')
+if (!/^\d{1,10}$/.test(id)) throw createError({ statusCode: 404, statusMessage: 'Aviso inválido', fatal: true })
+const { data } = await useFetch<{ tramo: RutaPublica | null; distrito: string; fotos: number[] }>(`/api/resumen/tramo/${encodeURIComponent(id)}`)
 const t = computed(() => data.value?.tramo ?? null)
 const distrito = computed(() => data.value?.distrito ?? 'Itapúa')
 const sitio = useRuntimeConfig().public.siteUrl

@@ -558,11 +558,11 @@ async function publicar() {
 
 const VERBO: Record<string, string> = {
   ocultar: 'Ocultó', restaurar: 'Volvió a publicar', verificar: 'Verificó', confirmar: 'Confirmó', publicar: 'Publicó',
-  aprobar: 'Aprobó', rechazar: 'Rechazó', quitar: 'Quitó', editar: 'Editó',
+  aprobar: 'Aprobó', rechazar: 'Rechazó', quitar: 'Quitó', editar: 'Editó', cambiar_clave: 'Cambió la contraseña de',
 }
 const COSA: Record<string, string> = {
   foto: 'la foto', vehiculo: 'el vehículo', ruta: 'el aviso de ruta', ayuda: 'el punto de ayuda', hogar: 'el reporte de hogar',
-  riesgo: 'el punto de riesgo', oficial: 'el aviso oficial', albergue: 'el albergue', comentario: 'el comentario de un hogar',
+  riesgo: 'el punto de riesgo', oficial: 'el aviso oficial', albergue: 'el albergue', comentario: 'el comentario de un hogar', usuario: 'su cuenta',
 }
 const hora = (f: string) => new Date(f).toLocaleString('es-PY', { dateStyle: 'short', timeStyle: 'short' })
 
@@ -885,7 +885,7 @@ onMounted(async () => {
           <TransitionGroup tag="div" name="lista" class="panel-tarjetas">
             <template v-for="item in revisarPagina" :key="item.key">
               <article v-if="item.tipo === 'foto'" class="panel-tarjeta panel-foto">
-                <a v-if="item.dato.url" :href="item.dato.url" target="_blank" rel="noopener" class="panel-foto-img" aria-label="Abrir la foto en grande">
+                <a v-if="item.dato.url" :href="item.dato.url" target="_blank" rel="noopener noreferrer" class="panel-foto-img" aria-label="Abrir la foto en grande">
                   <img :src="item.dato.url" alt="Foto mandada por un vecino, sin revisar" loading="lazy">
                 </a>
                 <p class="panel-tipo">Foto nueva · {{ haceTexto(item.dato.creado, ahora) }}</p>
@@ -1028,7 +1028,7 @@ onMounted(async () => {
           />
           <TransitionGroup v-if="capa === 'fotos'" tag="div" name="lista" class="panel-tarjetas">
             <article v-for="f in mapaPagina.fotos" :key="`fa${f.id}`" class="panel-tarjeta panel-foto">
-              <a v-if="f.url" :href="f.url" target="_blank" rel="noopener" class="panel-foto-img" aria-label="Abrir la foto en grande">
+              <a v-if="f.url" :href="f.url" target="_blank" rel="noopener noreferrer" class="panel-foto-img" aria-label="Abrir la foto en grande">
                 <img :src="f.url" alt="Foto publicada" loading="lazy">
               </a>
               <h2>{{ deQueEs(f) }}</h2>

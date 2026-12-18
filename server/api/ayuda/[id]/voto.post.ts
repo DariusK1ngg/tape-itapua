@@ -5,6 +5,7 @@ import { aplicarVotoAyuda } from '#shared/reglas'
 import { puntosAyuda, votosAyuda } from '../../../db/schema'
 
 export default defineEventHandler(async (event) => {
+  verificarOrigenPublico(event)
   const id = z.coerce.number().int().positive().safeParse(getRouterParam(event, 'id'))
   if (!id.success) throw createError({ statusCode: 400, statusMessage: 'Punto inválido' })
   const d = await leerValidado(event, votoAyudaSchema)

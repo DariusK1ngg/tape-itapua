@@ -24,8 +24,8 @@ export default defineEventHandler(async (event) => {
   if (!q.success) throw createError({ statusCode: 400, statusMessage: 'desde tiene que ser una fecha ISO (2026-12-14 o 2026-12-14T10:00:00-03:00) y distrito un código como 0701' })
 
   // Solo cuenta lo que no sale de la caché de la CDN
-  if (!(await permitir(`datos:${hashIp(event)}`, 600, 60))) {
-    throw createError({ statusCode: 429, statusMessage: 'Límite de 60 pedidos cada 10 minutos. Las respuestas se pueden guardar: cambian cada minuto.' })
+  if (!(await permitir(`datos:${hashIp(event)}`, 600, 30))) {
+    throw createError({ statusCode: 429, statusMessage: 'Límite de 30 pedidos cada 10 minutos. Las respuestas se pueden guardar: cambian cada minuto.' })
   }
 
   const ahora = Date.now()
@@ -41,32 +41,32 @@ export default defineEventHandler(async (event) => {
     filas = limpiar(await sql`
       select id, tipo, lat, lng, distrito_id as distrito, comentario, creado, actualizado, vence, confirmaciones, libres, cerrado
       from reportes_ruta where not oculto and creado >= ${desdeIso}::timestamptz and (${distrito}::text is null or distrito_id = ${distrito})
-      order by creado desc limit 50000`)
+      order by creado desc limit 10000`)
   } else if (conjunto === 'hogares') {
     // ~100 m: nunca la ubicación guardada
     filas = limpiar(await sql`
       select id, creado, round(lat::numeric, 3)::float as lat, round(lng::numeric, 3)::float as lng, distrito_id as distrito,
         barrio_id as barrio, luz, luz_desde, agua, agua_casa, senal, operadora
       from reportes_hogar where not oculto and creado >= ${desdeIso}::timestamptz and (${distrito}::text is null or distrito_id = ${distrito})
-      order by creado desc limit 50000`)
+      order by creado desc limit 10000`)
   } else if (conjunto === 'ayuda') {
     filas = limpiar(await sql`
       select id, nombre, tipos::text[] as tipos, detalle, horario, lat, lng, distrito_id as distrito, oficial, fuente,
         fuente_url, creado, vence
       from puntos_ayuda where not oculto and vence >= ${desdeIso}::timestamptz and (${distrito}::text is null or distrito_id = ${distrito})
-      order by creado desc limit 50000`)
+      order by creado desc limit 10000`)
   } else if (conjunto === 'vehiculos') {
     filas = limpiar(await sql`
       select id, tipo, capacidad, zona, distritos, horario, contacto, round(lat::numeric, 2)::float as lat,
         round(lng::numeric, 2)::float as lng, verificado, creado, vence
       from vehiculos where not oculto and not en_revision and vence >= ${desdeIso}::timestamptz
         and (${distrito}::text is null or ${distrito} = any(distritos))
-      order by creado desc limit 50000`)
+      order by creado desc limit 10000`)
   } else if (conjunto === 'oficiales') {
     filas = limpiar(await sql`
       select id, tipo, titulo, detalle, fuente, fuente_url, lat, lng, distrito_id as distrito, creado, vigente_hasta
       from avisos_oficiales where activo and vigente_hasta >= ${desdeIso}::timestamptz and (${distrito}::text is null or distrito_id = ${distrito})
-      order by creado desc limit 50000`)
+      order by creado desc limit 10000`)
   } else if (conjunto === 'riesgo') {
     filas = limpiar(await sql`
       select id, nombre, detalle, lat, lng, distrito_id as distrito, ruta, fuente, a_verificar

@@ -2,8 +2,9 @@
 import { lineaSemaforo, type ResumenZona } from '#shared/resumen'
 
 const ruta = useRoute()
-const id = String(ruta.params.id)
-const { data: r, error } = await useFetch<ResumenZona>(`/api/resumen/barrio/${id}`)
+const id = String(ruta.params.id ?? '')
+if (!/^07\d{6}$/.test(id)) throw createError({ statusCode: 404, statusMessage: 'No existe ese barrio', fatal: true })
+const { data: r, error } = await useFetch<ResumenZona>(`/api/resumen/barrio/${encodeURIComponent(id)}`)
 if (error.value || !r.value) throw createError({ statusCode: 404, statusMessage: 'No existe ese barrio', fatal: true })
 
 const sitio = useRuntimeConfig().public.siteUrl

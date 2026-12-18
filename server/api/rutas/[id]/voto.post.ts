@@ -5,6 +5,7 @@ import { aplicarVoto, rutaVigente } from '#shared/reglas'
 import { reportesRuta, votosRuta } from '../../../db/schema'
 
 export default defineEventHandler(async (event) => {
+  verificarOrigenPublico(event)
   const id = z.coerce.number().int().positive().safeParse(getRouterParam(event, 'id'))
   if (!id.success) throw createError({ statusCode: 400, statusMessage: 'Reporte inválido' })
   const d = await leerValidado(event, votoRutaSchema)

@@ -44,7 +44,11 @@ async function contactar() {
   pidiendo.value = true
   error.value = null
   try {
-    const r = await $fetch<{ telefono: string }>(`/api/hogar/${id}/contacto`, { method: 'POST', body: { dispositivo: useDispositivo() } })
+    const r = await $fetch<{ telefono: string }>(`/api/hogar/${id}/contacto`, {
+      method: 'POST',
+      headers: { 'X-Requested-With': 'tape' },
+      body: { dispositivo: useDispositivo() },
+    })
     if (props.hogar?.id === id) telefono.value = r.telefono
   } catch (e) {
     if (props.hogar?.id === id) error.value = (e as { data?: { statusMessage?: string } }).data?.statusMessage ?? 'No se pudo traer el número. Revisá la señal.'
@@ -101,7 +105,7 @@ const zona = computed(() => {
 
       <div v-if="hogar.contacto" class="hogar-contacto">
         <Transition name="hogar-numero" mode="out-in">
-          <a v-if="enlace" :href="enlace" class="btn btn-tinta" target="_blank" rel="noopener">
+          <a v-if="enlace" :href="enlace" class="btn btn-tinta" target="_blank" rel="noopener noreferrer">
             <PhWhatsappLogo v-if="hogar.contacto === 'whatsapp'" :size="22" aria-hidden="true" />
             <PhPhoneCall v-else :size="22" aria-hidden="true" />
             {{ ver(telefono!) }}

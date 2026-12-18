@@ -3,9 +3,10 @@ import { AYUDA, HORA } from '#shared/reglas'
 import { puntosAyuda } from '../db/schema'
 
 export default defineEventHandler(async (event) => {
+  verificarOrigenPublico(event)
   const d = await leerValidado(event, ayudaSchema)
   if (!d) return { ok: true }
-  const ipHash = await controlarEnvio(event, d.dispositivo, 'a')
+  const ipHash = await controlarEnvio(event, d.dispositivo, 'a', { maximo: 6 })
   const lugar = await ubicar(d.lat, d.lng)
   const { db } = usarDb()
   const [fila] = await db

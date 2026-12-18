@@ -2,6 +2,7 @@ import { rapidoSchema } from '#shared/esquemas'
 import { reportesHogar } from '../../db/schema'
 
 export default defineEventHandler(async (event) => {
+  verificarOrigenPublico(event)
   const d = await leerValidado(event, rapidoSchema)
   if (!d) return { ok: true }
   if (!(await permitir(`rap:${hashIp(event)}`, 600, 40))) {

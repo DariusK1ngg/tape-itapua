@@ -32,7 +32,11 @@ async function contactar() {
   pidiendo.value = true
   error.value = null
   try {
-    const r = await $fetch<{ telefono: string }>(`/api/vehiculos/${props.v.id}/contacto`, { method: 'POST', body: { dispositivo: useDispositivo() } })
+    const r = await $fetch<{ telefono: string }>(`/api/vehiculos/${props.v.id}/contacto`, {
+      method: 'POST',
+      headers: { 'X-Requested-With': 'tape' },
+      body: { dispositivo: useDispositivo() },
+    })
     telefono.value = r.telefono
   } catch (e) {
     error.value = (e as { data?: { statusMessage?: string } }).data?.statusMessage ?? 'No se pudo traer el contacto. Revisá la señal.'
@@ -79,7 +83,7 @@ async function renovar() {
     </p>
 
     <div class="vehiculo-acciones">
-      <a v-if="enlace" :href="enlace" class="btn btn-tinta" target="_blank" rel="noopener">
+      <a v-if="enlace" :href="enlace" class="btn btn-tinta" target="_blank" rel="noopener noreferrer">
         <PhWhatsappLogo v-if="v.contacto === 'whatsapp'" :size="22" aria-hidden="true" />
         <PhPhoneCall v-else :size="22" aria-hidden="true" />
         {{ ver(telefono!) }}

@@ -7,7 +7,7 @@ let bucketListo = false
 function conexion(event?: H3Event) {
   const cfg = useRuntimeConfig(event)
   const url = cfg.public.supabaseUrl
-  const clave = cfg.supabaseServiceRoleKey
+  const clave = claveServicio(event)
   if (!url || !clave) throw createError({ statusCode: 503, statusMessage: 'Almacenamiento no configurado' })
   return { base: `${url}/storage/v1`, headers: { apikey: clave, Authorization: `Bearer ${clave}` } }
 }
