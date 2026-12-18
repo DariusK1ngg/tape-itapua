@@ -51,7 +51,15 @@ onMounted(async () => {
   mapa = L.map(el.value!, { zoomControl: true, attributionControl: true, minZoom: 7, maxZoom: 18 })
   mapa.attributionControl.setPrefix(false)
   mapa.fitBounds([[LIMITES_ITAPUA.latMin, LIMITES_ITAPUA.lngMin], [LIMITES_ITAPUA.latMax, LIMITES_ITAPUA.lngMax]])
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(mapa)
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19,
+    maxNativeZoom: 19,
+    crossOrigin: 'anonymous',
+    updateWhenIdle: false,
+    updateWhenZooming: false,
+    keepBuffer: 2,
+    attribution: '© OpenStreetMap',
+  }).addTo(mapa)
   mapa.on('click', (e: Leaflet.LeafletMouseEvent) => (punto.value = { lat: e.latlng.lat, lng: e.latlng.lng }))
   pintar()
 })

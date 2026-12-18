@@ -5,13 +5,19 @@ try {
 } catch {}
 const cspSupabaseHttp = supabaseHost ? `https://${supabaseHost}` : 'https://*.supabase.co'
 const cspSupabaseWs = supabaseHost ? `wss://${supabaseHost}` : 'wss://*.supabase.co'
+const teselasUrlBuild = process.env.NUXT_PUBLIC_TESELAS_URL || ''
+let cspTeselasExtra = ''
+try {
+  if (teselasUrlBuild) cspTeselasExtra = ` ${new URL(teselasUrlBuild.replace(/\{[^}]+\}/g, 'x')).origin}`
+} catch {}
+const cspTeselas = `https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://*.tile.openstreetmap.fr${cspTeselasExtra}`
 
 export default defineNuxtConfig({
   compatibilityDate: '2026-12-01',
   devtools: { enabled: false },
   modules: ['@vite-pwa/nuxt', '@vercel/analytics/nuxt'],
   typescript: { strict: true },
-  css: ['~/assets/css/main.css', 'leaflet/dist/leaflet.css'],
+  css: ['leaflet/dist/leaflet.css', '~/assets/css/main.css'],
 
   app: {
     head: {
@@ -68,9 +74,9 @@ export default defineNuxtConfig({
           "default-src 'self'",
           "script-src 'self' 'unsafe-inline'",
           "style-src 'self' 'unsafe-inline'",
-          `img-src 'self' data: blob: https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://*.tile.openstreetmap.fr ${cspSupabaseHttp}`,
+          `img-src 'self' data: blob: ${cspTeselas} ${cspSupabaseHttp}`,
           "font-src 'self'",
-          `connect-src 'self' ${cspSupabaseHttp} ${cspSupabaseWs} https://vitals.vercel-insights.com`,
+          `connect-src 'self' ${cspSupabaseHttp} ${cspSupabaseWs} ${cspTeselas} https://vitals.vercel-insights.com`,
           "worker-src 'self'",
           "manifest-src 'self'",
           "object-src 'none'",
@@ -113,6 +119,8 @@ export default defineNuxtConfig({
       ],
     },
     generateSW: {
+      skipWaiting: true,
+      clientsClaim: true,
       navigateFallback: null,
       globPatterns: ['**/*.{js,css,woff2,svg,png,ico}', 'geo/distritos.json'],
       globIgnores: ['geo/b/**'],
@@ -133,13 +141,13 @@ export default defineNuxtConfig({
           options: { cacheName: 'barrios', expiration: { maxEntries: 40 } },
         },
         {
-          // Teselas ya vistas, hasta 7 días: así el mapa se ve sin señal. Se respeta la caché de OSM.
+          // Teselas ya vistas, hasta 7 días: así el mapa se ve sin señal. Solo cachea 200 reales (nunca errores).
           urlPattern: /^https:\/\/(tile\.openstreetmap\.org|[abc]\.tile\.openstreetmap\.fr)\//,
           handler: 'CacheFirst',
           options: {
-            cacheName: 'teselas',
+            cacheName: 'teselas-v2',
             expiration: { maxEntries: 600, maxAgeSeconds: 7 * 24 * 3600 },
-            cacheableResponse: { statuses: [0, 200] },
+            cacheableResponse: { statuses: [200] },
           },
         },
       ],

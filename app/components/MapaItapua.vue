@@ -43,6 +43,8 @@ let primeraCarga = true
 let distritosGeo: { properties: { id: string }; geometry: Geom }[] = []
 let zonas: Zonas = { barrios: new Map(), distritos: new Map() }
 const reducir = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+const timersReintento = new Set<ReturnType<typeof setTimeout>>()
+let alVolverOnline: (() => void) | undefined
 
 // Distrito real bajo el centro del mapa (polígono del INE); si los límites no cargaron, por caja
 function distritoBajo(lat: number, lng: number): string | null {
@@ -397,11 +399,15 @@ onMounted(async () => {
     maxZoom: 18,
     maxBounds: L.latLngBounds([-27.9, -57.1], [-25.7, -54.2]),
     maxBoundsViscosity: 0.8,
-    zoomSnap: 0.5,
+    zoomSnap: 1,
+    wheelDebounceTime: 80,
+    wheelPxPerZoomLevel: 90,
     attributionControl: true,
   })
   mapa.fitBounds(itapua(), margen())
   mapa.attributionControl.setPrefix(false)
+
+  if ('caches' in window) caches.delete('teselas').catch(() => {})
 
   const cfg = useRuntimeConfig().public
   const OSM = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
@@ -410,15 +416,62 @@ onMounted(async () => {
   const fondo = L.tileLayer(cfg.teselasUrl || OSM, {
     subdomains: 'abc',
     maxZoom: 19,
+    maxNativeZoom: 19,
     attribution: `${cfg.teselasAtribucion || atribucionBase} · Límites: INE 2022 · <a href="https://github.com/DariusK1ngg/tape-itapua" target="_blank" rel="noopener">Código abierto</a>`,
-    updateWhenIdle: true,
-    keepBuffer: 1,
+    updateWhenIdle: false,
+    updateWhenZooming: false,
+    keepBuffer: 3,
+    crossOrigin: cfg.teselasUrl ? false : 'anonymous',
   }).addTo(mapa)
-  // Si el servidor de teselas falla seguido, se pasa al de OSM Humanitario
-  let fallas = 0
-  fondo.on('tileerror', () => {
-    if (++fallas === 6) fondo.setUrl(HOT)
+
+  let fallasSeguidas = 0
+  let usandoHot = false
+  let ultimoCambio = 0
+  const aplicarUrl = (url: string) => {
+    if (Math.round(mapa.getZoom()) !== mapa.getZoom()) {
+      mapa.once('zoomend', () => fondo.setUrl(url))
+    } else {
+      fondo.setUrl(url)
+    }
+  }
+  fondo.on('tileload', () => {
+    fallasSeguidas = 0
   })
+  fondo.on('tileerror', (ev: Leaflet.TileErrorEvent) => {
+    const img = ev.tile as HTMLImageElement | undefined
+    if (!img?.isConnected || !img.src || img.src.startsWith('data:')) return
+    const intentos = Number(img.dataset.intentos || '0')
+    if (intentos < 2) {
+      img.dataset.intentos = String(intentos + 1)
+      const url = img.src
+      const espera = intentos === 0 ? 800 : 2000
+      const t = setTimeout(() => {
+        timersReintento.delete(t)
+        if (!img.isConnected || img.classList.contains('leaflet-tile-loaded')) return
+        img.removeAttribute('src')
+        img.src = url
+      }, espera)
+      timersReintento.add(t)
+      return
+    }
+    if (!navigator.onLine || cfg.teselasUrl) return
+    fallasSeguidas++
+    const ahoraMs = Date.now()
+    if (fallasSeguidas >= 8 && ahoraMs - ultimoCambio > 15_000) {
+      fallasSeguidas = 0
+      ultimoCambio = ahoraMs
+      usandoHot = !usandoHot
+      aplicarUrl(usandoHot ? HOT : OSM)
+    }
+  })
+
+  alVolverOnline = () => {
+    const pendientes = el.value?.querySelectorAll('img.leaflet-tile:not(.leaflet-tile-loaded)')
+    if (!pendientes?.length) return
+    if (Math.round(mapa.getZoom()) !== mapa.getZoom()) mapa.once('zoomend', () => fondo.redraw())
+    else fondo.redraw()
+  }
+  window.addEventListener('online', alVolverOnline)
 
   nombres = L.layerGroup().addTo(mapa)
   hogares = L.layerGroup()
@@ -515,7 +568,12 @@ function pintarTodo(e: Estado) {
 watch(() => props.estado, (e) => e && mapa && pintarTodo(e))
 watch(() => props.capa, aplicarCapa)
 
-onBeforeUnmount(() => mapa?.remove())
+onBeforeUnmount(() => {
+  for (const t of timersReintento) clearTimeout(t)
+  timersReintento.clear()
+  if (alVolverOnline) window.removeEventListener('online', alVolverOnline)
+  mapa?.remove()
+})
 </script>
 
 <template>
