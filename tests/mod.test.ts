@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { accionModSchema, editarModSchema } from '#shared/esquemas'
+import { accionModSchema, editarModSchema, riesgoSchema } from '#shared/esquemas'
 
 describe('moderación: quitar y editar avisos', () => {
   it('acepta id numérico o texto (bigint de postgres) al quitar o restaurar avisos', () => {
@@ -15,6 +15,13 @@ describe('moderación: quitar y editar avisos', () => {
     const casa = { objeto: 'hogar', id: 15, luz: true, agua: 'no', aguaCasa: 'adentro', senal: 'buena', operadora: 'Tigo' }
     expect(editarModSchema.safeParse({ ...casa, horas: 168 }).success).toBe(true)
     expect(editarModSchema.safeParse({ ...casa, horas: 24 * 15 }).success).toBe(false)
+  })
+
+  it('acepta un punto de riesgo nuevo y le pone quién lo cargó si no dice', () => {
+    const punto = { nombre: 'Arroyo Porã', detalle: 'El agua tapa la calle', lat: -27.29, lng: -55.82 }
+    expect(riesgoSchema.parse(punto).fuente).toBe('Moderación')
+    expect(riesgoSchema.safeParse({ ...punto, lat: -25.3 }).success).toBe(false)
+    expect(riesgoSchema.safeParse({ ...punto, detalle: '' }).success).toBe(false)
   })
 
   it('valida la edición de cada tipo de aviso de vecinos y oficiales', () => {

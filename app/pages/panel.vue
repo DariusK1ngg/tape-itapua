@@ -470,8 +470,8 @@ async function deshacer(objeto: Objeto, id: number) {
   }
 }
 
-// Publicar: aviso oficial o albergue, con el lugar marcado en el mapa
-const que = ref<'aviso' | 'albergue'>('aviso')
+// Publicar: aviso oficial, albergue o punto de riesgo, con el lugar marcado en el mapa
+const que = ref<'aviso' | 'albergue' | 'riesgo'>('aviso')
 const queTexto = computed({ get: () => que.value as string, set: (v) => (que.value = v as typeof que.value) })
 const punto = ref<{ lat: number; lng: number } | null>(null)
 const fuenteGuardada = import.meta.client ? (localStorage.getItem('tape:fuente') as (typeof FUENTES_OFICIALES)[number] | null) : null
@@ -484,7 +484,10 @@ const form = reactive({
   fuenteUrl: '',
   distritoId: '',
   horas: '48',
+  origen: '',
 })
+const BOTON = { aviso: 'Publicar aviso', albergue: 'Cargar albergue', riesgo: 'Marcar punto de riesgo' }
+const PUBLICADO = { aviso: 'Aviso publicado. Ya se ve en el mapa.', albergue: 'Albergue cargado. Ya se ve en el mapa.', riesgo: 'Punto de riesgo marcado. Ya se ve en el mapa.' }
 // Los albergues van por la otra opción, que los pone como punto en el mapa
 const TIPOS_AVISO = TIPOS_OFICIAL.filter((t) => t !== 'albergue')
 const tipoTexto = computed({ get: () => form.tipo as string, set: (v) => (form.tipo = v as TipoOficial) })
@@ -500,7 +503,7 @@ watch(() => form.fuente, (f) => localStorage.setItem('tape:fuente', f))
 
 async function publicar() {
   error.value = null
-  if (que.value === 'albergue' && !punto.value) return void (error.value = 'Marcá en el mapa dónde queda el albergue.')
+  if (que.value !== 'aviso' && !punto.value) return void (error.value = 'Marcá en el mapa dónde queda.')
   publicando.value = true
   try {
     if (que.value === 'aviso') {
@@ -511,17 +514,22 @@ async function publicar() {
           lat: punto.value?.lat, lng: punto.value?.lng, distritoId: form.distritoId || undefined, horasVigencia: Number(form.horas),
         },
       })
+    } else if (que.value === 'riesgo') {
+      await api('/api/mod/riesgo', {
+        method: 'POST',
+        body: { nombre: form.nombre, detalle: form.detalle, fuente: form.origen || undefined, ...punto.value },
+      })
     } else {
       await api('/api/mod/albergue', {
         method: 'POST',
         body: { nombre: form.nombre, detalle: form.detalle || undefined, fuente: form.fuente, fuenteUrl: form.fuenteUrl, ...punto.value },
       })
     }
-    Object.assign(form, { titulo: '', nombre: '', detalle: '', fuenteUrl: '' })
+    Object.assign(form, { titulo: '', nombre: '', detalle: '', fuenteUrl: '', origen: '' })
     punto.value = null
     publicado.value = true
     setTimeout(() => (publicado.value = false), 1800)
-    avisar(que.value === 'aviso' ? 'Aviso publicado. Ya se ve en el mapa.' : 'Albergue cargado. Ya se ve en el mapa.')
+    avisar(PUBLICADO[que.value])
     refrescar()
   } catch (e) {
     error.value = mensajeDe(e)
@@ -932,7 +940,7 @@ onMounted(async () => {
               <Opciones
                 v-model="queTexto"
                 etiqueta="Qué publicar"
-                :opciones="[{ valor: 'aviso', texto: 'Aviso oficial' }, { valor: 'albergue', texto: 'Albergue' }]"
+                :opciones="[{ valor: 'aviso', texto: 'Aviso oficial' }, { valor: 'albergue', texto: 'Albergue' }, { valor: 'riesgo', texto: 'Riesgo' }]"
               />
               <template v-if="que === 'aviso'">
                 <Opciones
@@ -945,13 +953,16 @@ onMounted(async () => {
                   <input v-model="form.titulo" class="campo" maxlength="120" required minlength="5" placeholder="PY06 cerrada en el km 12,5 por el arroyo Porã">
                 </label>
               </template>
-              <label v-else class="grupo"><span class="etiqueta">Nombre del albergue</span>
-                <input v-model="form.nombre" class="campo" maxlength="80" required minlength="3" placeholder="Escuela Básica 1234, barrio San Pedro">
+              <label v-else class="grupo"><span class="etiqueta">{{ que === 'albergue' ? 'Nombre del albergue' : 'Nombre del lugar' }}</span>
+                <input v-model="form.nombre" class="campo" :maxlength="que === 'albergue' ? 80 : 120" required minlength="3" :placeholder="que === 'albergue' ? 'Escuela Básica 1234, barrio San Pedro' : 'Arroyo Porã · PY06'">
               </label>
-              <label class="grupo"><span class="etiqueta">Detalle <span class="secundario">(opcional)</span></span>
-                <textarea v-model="form.detalle" class="campo" rows="3" :maxlength="que === 'aviso' ? 400 : 200" />
+              <label class="grupo"><span class="etiqueta">{{ que === 'riesgo' ? 'Qué pasa ahí' : 'Detalle' }} <span v-if="que !== 'riesgo'" class="secundario">(opcional)</span></span>
+                <textarea v-model="form.detalle" class="campo" rows="3" :required="que === 'riesgo'" :maxlength="que === 'albergue' ? 200 : 400" />
               </label>
-              <div class="panel-dos">
+              <label v-if="que === 'riesgo'" class="grupo"><span class="etiqueta">Cómo se sabe <span class="secundario">(opcional)</span></span>
+                <input v-model="form.origen" class="campo" maxlength="200" placeholder="Vecinos de la zona, temporal de 2019">
+              </label>
+              <div v-if="que !== 'riesgo'" class="panel-dos">
                 <label class="grupo"><span class="etiqueta">Fuente</span>
                   <select v-model="form.fuente" class="campo"><option v-for="f in FUENTES_OFICIALES" :key="f">{{ f }}</option></select>
                 </label>
@@ -959,7 +970,7 @@ onMounted(async () => {
                   <select v-model="form.distritoId" class="campo"><option value="">Todo Itapúa</option><option v-for="d in DISTRITOS" :key="d.id" :value="d.id">{{ d.nombre }}</option></select>
                 </label>
               </div>
-              <label class="grupo"><span class="etiqueta">Enlace a la publicación oficial</span>
+              <label v-if="que !== 'riesgo'" class="grupo"><span class="etiqueta">Enlace a la publicación oficial</span>
                 <input v-model="form.fuenteUrl" class="campo" type="url" required placeholder="https://www.facebook.com/…">
               </label>
               <div v-if="que === 'aviso'" class="grupo">
@@ -967,11 +978,11 @@ onMounted(async () => {
                 <Opciones v-model="form.horas" etiqueta="Se ve durante" :opciones="VIGENCIA" />
               </div>
               <button type="submit" class="btn btn-tinta" :disabled="publicando">
-                {{ publicado ? 'Publicado' : publicando ? 'Publicando…' : que === 'aviso' ? 'Publicar aviso' : 'Cargar albergue' }}
+                {{ publicado ? 'Publicado' : publicando ? 'Publicando…' : BOTON[que] }}
               </button>
             </div>
             <ClientOnly>
-              <ElegirPunto v-model="punto" class="panel-punto" :etiqueta="que === 'aviso' ? 'Lugar (opcional)' : 'Lugar del albergue'" />
+              <ElegirPunto v-model="punto" class="panel-punto" :etiqueta="que === 'aviso' ? 'Lugar (opcional)' : que === 'albergue' ? 'Lugar del albergue' : 'Lugar del riesgo'" />
             </ClientOnly>
           </form>
         </section>

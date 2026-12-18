@@ -144,6 +144,14 @@ export const albergueSchema = z.object({
   fuenteUrl: z.url({ protocol: /^https?$/ }),
 })
 
+export const riesgoSchema = z.object({
+  nombre: texto(120).min(3, 'Poné un nombre que se reconozca, por ejemplo "Arroyo Porã · PY06"'),
+  detalle: texto(400).min(5, 'Contá qué pasa en ese lugar'),
+  fuente: texto(200).optional().transform((v) => v || 'Moderación'),
+  lat,
+  lng,
+})
+
 // Campos que acompañan a la foto (van en un formulario multipart, por eso el id llega como texto)
 export const fotoSchema = z.object({
   dispositivo: dispositivoSchema,

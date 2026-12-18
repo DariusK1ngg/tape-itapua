@@ -1,6 +1,5 @@
 import { rutaSchema } from '#shared/esquemas'
 import { aplicarVoto, distanciaMetros, nuevaRuta, RUTA } from '#shared/reglas'
-import riesgo from '../datos/riesgo.json'
 import { reportesRuta, votosRuta } from '../db/schema'
 import { eq } from 'drizzle-orm'
 
@@ -52,6 +51,7 @@ export default defineEventHandler(async (event) => {
   }
 
   const lugar = await ubicar(d.lat, d.lng)
+  const riesgo = await sql<{ id: number; lat: number; lng: number }[]>`select id, lat, lng from puntos_riesgo where activo`
   const cerca = riesgo.find((p) => distanciaMetros([p.lat, p.lng], [d.lat, d.lng]) < 500)
   const base = nuevaRuta(ahora, d.tipo)
   const [fila] = await db
