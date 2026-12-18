@@ -6,6 +6,10 @@ const REFRESCO_COMPLETO_MS = 180_000
 
 type Conexion = 'cargando' | 'en-vivo' | 'consultando' | 'sin-conexion' | 'error'
 
+// La respuesta de /api/estado puede salir de una caché (CDN o celular) y ser anterior a un cambio que ya llegó en vivo
+const RETENER_MS = 45_000
+const recientes: { en: number; aplicar: () => void }[] = []
+
 let iniciado = false
 let temporizador: ReturnType<typeof setTimeout> | undefined
 let canalVivo = false
@@ -18,11 +22,16 @@ export function useEstado() {
   async function traer() {
     try {
       const e = await $fetch<Estado>('/api/estado', { timeout: 12_000 })
-      estado.value = e
-      descargado.value = e.generado
-      try {
-        localStorage.setItem(CLAVE_GUARDADO, JSON.stringify(e))
-      } catch {}
+      // Una copia más vieja que la que ya se ve no la reemplaza
+      if (!descargado.value || e.generado >= descargado.value) {
+        estado.value = e
+        descargado.value = e.generado
+        while (recientes.length && Date.now() - recientes[0]!.en > RETENER_MS) recientes.shift()
+        for (const r of recientes) r.aplicar()
+        try {
+          localStorage.setItem(CLAVE_GUARDADO, JSON.stringify(estado.value))
+        } catch {}
+      }
       if (conexion.value !== 'en-vivo') conexion.value = canalVivo ? 'en-vivo' : 'consultando'
     } catch {
       conexion.value = navigator.onLine ? 'error' : 'sin-conexion'
@@ -57,6 +66,11 @@ export function useEstado() {
   const sumarRuta = (r: RutaPublica) => poner('rutas', r)
   const quitarRuta = (id: number) => quitar('rutas', id)
 
+  function enVivo(aplicar: () => void) {
+    aplicar()
+    recientes.push({ en: Date.now(), aplicar })
+  }
+
   async function conectarVivo() {
     const cfg = useRuntimeConfig().public
     if (!cfg.supabaseUrl || !cfg.supabaseAnonKey) return
@@ -80,8 +94,8 @@ export function useEstado() {
       }
     })
     for (const [ev, lista] of eventos) {
-      canal.on('broadcast', { event: ev }, ({ payload }) => poner(lista, payload as never))
-      canal.on('broadcast', { event: `${ev}_fin` }, ({ payload }) => quitar(lista, (payload as { id: number }).id))
+      canal.on('broadcast', { event: ev }, ({ payload }) => enVivo(() => poner(lista, payload as never)))
+      canal.on('broadcast', { event: `${ev}_fin` }, ({ payload }) => enVivo(() => quitar(lista, (payload as { id: number }).id)))
     }
     canal
       .subscribe((s) => {

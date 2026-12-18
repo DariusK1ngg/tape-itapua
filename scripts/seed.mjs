@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import postgres from 'postgres'
 
-// Carga o actualiza los puntos de riesgo conocidos. Se puede correr varias veces.
+// Carga los puntos de riesgo que faltan. Los que ya están no se tocan: la moderación los edita en la base.
 // En Vercel corre antes del build. Usa el pooler (IPv4); la conexión directa de Supabase es solo IPv6.
 const url = process.env.DATABASE_URL_MIGRAR || process.env.POSTGRES_URL || process.env.DATABASE_URL
 if (!url) {
@@ -17,8 +17,7 @@ for (const p of puntos) {
   await sql`
     insert into puntos_riesgo (id, nombre, detalle, lat, lng, distrito_id, ruta, fuente, a_verificar)
     values (${p.id}, ${p.nombre}, ${p.detalle}, ${p.lat}, ${p.lng}, ${p.distritoId}, ${p.ruta}, ${p.fuente}, ${p.aVerificar})
-    on conflict (id) do update set nombre = excluded.nombre, detalle = excluded.detalle, lat = excluded.lat,
-      lng = excluded.lng, distrito_id = excluded.distrito_id, ruta = excluded.ruta, fuente = excluded.fuente`
+    on conflict (id) do nothing`
 }
 console.log(`${puntos.length} puntos de riesgo cargados`)
 await sql.end()
