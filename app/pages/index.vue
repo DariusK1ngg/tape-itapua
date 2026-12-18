@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { PhCaretDown, PhCrosshair, PhInfo, PhPhoneCall, PhPlus, PhWifiSlash } from '@phosphor-icons/vue'
 import { haceTexto } from '#shared/reglas'
+import { NOMBRE_TIPO_OFICIAL } from '#shared/tipos'
+import { ICONO_OFICIAL } from '~/utils/iconos'
 import type { RiesgoPublico } from '#shared/tipos'
 import type { Capa } from '#shared/tipos'
 import type { Distrito } from '~/utils/distritos'
@@ -42,14 +44,13 @@ const verVehiculos = ref(false)
 const oficialId = ref<number | null>(null)
 const verOficial = ref(false)
 const hogarId = ref<number | null>(null)
-const verComentarios = ref(false)
 const verHogar = ref(false)
 const aviso = useState<string | null>('aviso', () => null)
 
 // Cada hoja se descarga la primera vez que se abre; así la carga inicial queda liviana en 3G
 const montadas = reactive({
   reportar: false, distritos: false, emergencia: false, tramos: false, ruta: false, riesgo: false, acerca: false,
-  zona: false, ayuda: false, vehiculos: false, oficial: false, hogar: false, comentarios: false,
+  zona: false, ayuda: false, vehiculos: false, oficial: false, hogar: false,
 })
 watchEffect(() => {
   if (reportarAbierto.value) montadas.reportar = true
@@ -64,7 +65,6 @@ watchEffect(() => {
   if (verVehiculos.value) montadas.vehiculos = true
   if (verOficial.value) montadas.oficial = true
   if (verHogar.value) montadas.hogar = true
-  if (verComentarios.value) montadas.comentarios = true
 })
 
 const rutas = computed(() => estado.value?.rutas ?? [])
@@ -76,12 +76,18 @@ const ayudaDistrito = computed(() => enDistrito(estado.value?.ayuda ?? [], (a) =
 const vehiculos = computed(() => estado.value?.vehiculos ?? [])
 const vehiculosDistrito = computed(() => enDistrito(vehiculos.value, (v) => v.distritos.includes(distritoActual.value?.id ?? '')))
 const oficiales = computed(() => estado.value?.oficiales ?? [])
-const rutasDistrito = computed(() => enDistrito(rutas.value, (r) => r.d === distritoActual.value?.id))
-// Casas con comentario o número aprobado en el distrito que se mira (o en todo Itapúa), la más nueva primero
-const comentariosLugar = computed(() =>
-  enDistrito(estado.value?.hogares ?? [], (h) => h.d === distritoActual.value?.id).filter((h) => h.comentario || h.contacto).sort((a, b) => b.t.localeCompare(a.t)),
+// Los del distrito que se mira y los de todo Itapúa: primero las alertas, después lo más nuevo
+const oficialesLugar = computed(() =>
+  oficiales.value
+    .filter((o) => !distritoActual.value || !o.d || o.d === distritoActual.value.id)
+    .sort((a, b) => Number(b.tipo === 'alerta') - Number(a.tipo === 'alerta') || b.creado.localeCompare(a.creado)),
 )
-const hayComentarios = computed(() => capa.value === 'todo' && comentariosLugar.value.length > 0)
+const hayOficiales = computed(() => capa.value !== 'oficial' && oficialesLugar.value.length > 0)
+const rutasDistrito = computed(() => enDistrito(rutas.value, (r) => r.d === distritoActual.value?.id))
+// Casas con comentario o número aprobado: van en la lista de reportes junto con los caminos
+const casasConMensaje = computed(() => (estado.value?.hogares ?? []).filter((h) => h.comentario || h.contacto))
+const familias = computed(() => (capa.value === 'todo' ? enDistrito(casasConMensaje.value, (h) => h.d === distritoActual.value?.id).length : 0))
+const textoFamilias = computed(() => (familias.value === 1 ? '1 familia contó algo' : `${familias.value} familias contaron algo`))
 const conteoPorDistrito = computed(() => {
   const c: Record<string, number> = {}
   for (const r of rutas.value) if (r.d) c[r.d] = (c[r.d] ?? 0) + 1
@@ -118,7 +124,7 @@ function abrirHogar(id: number) {
 // Desde una lista: cierra la lista, lleva el mapa hasta la casa y abre su hoja
 async function irAHogar(id: number) {
   verZona.value = false
-  verComentarios.value = false
+  verTramos.value = false
   abrirHogar(id)
   await nextTick()
   const h = estado.value?.hogares.find((x) => x.id === id)
@@ -212,16 +218,13 @@ function abrirDesdeEnlace() {
   if (en.length === 2 && en.every(Number.isFinite)) mapa.value?.irA(en[0]!, en[1]!, 17)
   const t = Number(ruta.query.t)
   if (!t) return
-  const parar = watch(
-    () => estado.value?.rutas,
-    (lista) => {
-      const r = lista?.find((x) => x.id === t)
-      if (!r) return
-      irARuta(r.id)
-      parar()
-    },
-    { immediate: true },
-  )
+  const abrir = (lista = estado.value?.rutas) => {
+    const r = lista?.find((x) => x.id === t)
+    if (r) irARuta(r.id)
+    return !!r
+  }
+  if (abrir()) return
+  const parar = watch(() => estado.value?.rutas, (lista) => abrir(lista) && parar())
 }
 
 onMounted(async () => {
@@ -356,6 +359,18 @@ useHead({
     <footer class="abajo">
       <template v-if="!eligiendoEnMapa">
         <div class="resumen-tarjeta">
+        <div class="fila-extra" :class="{ abierta: hayOficiales }">
+          <div class="fila-extra-interno">
+            <button type="button" class="oficial-acceso" :tabindex="hayOficiales ? 0 : -1" @click="abrirOficial(oficialesLugar[0]?.id ?? null)">
+              <template v-if="oficialesLugar[0]">
+                <component :is="ICONO_OFICIAL[oficialesLugar[0].tipo]" :size="20" aria-hidden="true" />
+                <span class="solo-lector">{{ NOMBRE_TIPO_OFICIAL[oficialesLugar[0].tipo] }}:</span>
+                <strong class="oficial-acceso-titulo">{{ oficialesLugar[0].titulo }}</strong>
+                <span class="oficial-acceso-mas">{{ oficialesLugar.length > 1 ? `+${oficialesLugar.length - 1}` : 'leer' }}</span>
+              </template>
+            </button>
+          </div>
+        </div>
         <button type="button" class="tramos-resumen" @click="abrirResumen">
           <template v-if="!estado && conexion === 'cargando'">
             <span class="tramos-carga" aria-hidden="true" />
@@ -385,25 +400,16 @@ useHead({
             <span>
               <strong>{{ rutasDistrito.length === 1 ? 'tramo con problemas' : 'tramos con problemas' }}</strong>
               en {{ nombreLugar }}
-              <span v-if="ultimoTramo" class="secundario"> · último aviso {{ haceTexto(ultimoTramo, ahora) }}</span>
+              <span v-if="ultimoTramo && !familias" class="secundario"> · último aviso {{ haceTexto(ultimoTramo, ahora) }}</span>
+              <span v-if="familias" class="resumen-familias"><span class="punto-comentario" aria-hidden="true" />{{ textoFamilias }}</span>
             </span>
           </template>
           <span v-else>
             <strong>Sin reportes recientes de rutas en {{ nombreLugar }}.</strong>
             <span class="secundario"> No quiere decir que estén libres.</span>
+            <span v-if="familias" class="resumen-familias"><span class="punto-comentario" aria-hidden="true" />{{ textoFamilias }}</span>
           </span>
         </button>
-        <div class="comentarios-fila" :class="{ abierta: hayComentarios }">
-          <div class="comentarios-interno">
-            <button type="button" class="comentarios-acceso" :tabindex="hayComentarios ? 0 : -1" @click="verComentarios = true">
-              <span class="punto-comentario" aria-hidden="true" />
-              <span>
-                <strong>{{ comentariosLugar.length === 1 ? 'Una familia dejó' : `${comentariosLugar.length} familias dejaron` }} {{ comentariosLugar.every((h) => h.comentario) ? 'un comentario' : comentariosLugar.some((h) => h.comentario) ? 'un comentario o su número' : 'su número' }}</strong>
-                <span class="secundario"> · leer</span>
-              </span>
-            </button>
-          </div>
-        </div>
         </div>
 
         <div class="acciones">
@@ -432,12 +438,11 @@ useHead({
     <LazyHojaReportar v-if="montadas.reportar" @mapa="elegirEnMapa" @unido="alUnir" />
     <LazyHojaDistritos v-if="montadas.distritos" v-model:abierto="verDistritos" :actual="distritoActual?.id ?? null" :conteo="conteoPorDistrito" @elegir="irADistrito" />
     <LazyHojaEmergencia v-if="montadas.emergencia" v-model:abierto="verEmergencia" :distrito-id="distritoActual?.id" />
-    <LazyHojaTramos v-if="montadas.tramos" v-model:abierto="verTramos" :rutas="rutas" :distrito-id="distritoActual?.id" @ruta="irARuta" />
+    <LazyHojaReportes v-if="montadas.tramos" v-model:abierto="verTramos" :rutas="rutas" :hogares="casasConMensaje" :distrito-id="distritoActual?.id" :inicial="capa === 'rutas' ? 'caminos' : 'todo'" @ruta="irARuta" @hogar="irAHogar" />
     <LazyHojaRuta v-if="montadas.ruta" v-model:abierto="verRuta" :ruta="rutaElegida" />
     <LazyHojaRiesgo v-if="montadas.riesgo" v-model:abierto="verRiesgo" :punto="riesgoElegido" :rutas="rutas" @avisar="avisarEnRiesgo" @ruta="abrirRuta" />
     <LazyHojaAcerca v-if="montadas.acerca" v-model:abierto="verAcerca" :distrito-id="distritoActual?.id" @actualizar="traer" />
     <LazyHojaHogar v-if="montadas.hogar" v-model:abierto="verHogar" :hogar="hogarElegido" @zona="zonaDesdeHogar" />
-    <LazyHojaComentarios v-if="montadas.comentarios" v-model:abierto="verComentarios" :hogares="comentariosLugar" :lugar="nombreLugar" @hogar="irAHogar" />
     <LazyHojaZona v-if="montadas.zona" v-model:abierto="verZona" :zona="zona" :hogares="estado?.hogares ?? []" @reportar="reportarDesdeZona" @hogar="irAHogar" />
     <LazyHojaAyuda v-if="montadas.ayuda" v-model:abierto="verAyuda" :punto="ayudaElegida" />
     <LazyHojaVehiculos v-if="montadas.vehiculos" v-model:abierto="verVehiculos" :vehiculos="vehiculos" :distrito-id="distritoActual?.id" :elegido="vehiculoId" @ofrecer="ofrecerVehiculo" />
@@ -567,38 +572,50 @@ useHead({
   background: rgb(255 255 255 / 0.97);
   box-shadow: var(--sombra);
 }
-.comentarios-fila {
+.fila-extra {
   display: grid;
   grid-template-rows: 0fr;
   opacity: 0;
   transition: grid-template-rows var(--t-media) var(--ease), opacity var(--t-media) var(--ease);
 }
-.comentarios-fila.abierta {
+.fila-extra.abierta {
   grid-template-rows: 1fr;
   opacity: 1;
 }
-.comentarios-interno {
+.fila-extra-interno {
   min-height: 0;
   overflow: hidden;
 }
-.comentarios-fila:not(.abierta) .comentarios-interno {
+.fila-extra:not(.abierta) .fila-extra-interno {
   visibility: hidden;
 }
-.comentarios-acceso {
+.oficial-acceso {
   display: flex;
   align-items: center;
   gap: 10px;
   width: 100%;
   min-height: 44px;
   padding: 8px 16px;
-  background: var(--fondo-2);
+  background: var(--tinta);
+  color: #fff;
   text-align: left;
   font-size: 14px;
   line-height: 1.3;
-  transition: background-color var(--t-corta) var(--ease);
 }
-.comentarios-acceso:hover {
-  background: var(--fondo-3);
+.oficial-acceso svg {
+  flex: none;
+}
+.oficial-acceso-titulo {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.oficial-acceso-mas {
+  flex: none;
+  font-size: 13px;
+  opacity: 0.85;
 }
 .tramos-resumen {
   display: flex;
@@ -614,6 +631,13 @@ useHead({
 }
 .tramos-resumen:hover {
   background: rgb(0 0 0 / 0.04);
+}
+.resumen-familias {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: 14px;
 }
 .tramos-num {
   display: grid;
@@ -633,6 +657,21 @@ useHead({
 .resumen-oficial {
   background: var(--tinta);
   color: #fff;
+}
+/* En pantallas bajas la tarjeta se achica para dejar ver el mapa */
+@media (max-height: 700px) {
+  .tramos-resumen {
+    min-height: 44px;
+    padding-block: 6px;
+  }
+  .tramos-num {
+    min-width: 32px;
+    height: 32px;
+    font-size: 22px;
+  }
+  .tramos-num + span .secundario {
+    display: none;
+  }
 }
 .acciones {
   display: grid;

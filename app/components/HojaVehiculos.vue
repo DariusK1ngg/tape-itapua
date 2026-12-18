@@ -37,9 +37,7 @@ const opcionesTipo = [{ valor: 'todos', texto: 'Todos' }, ...TIPOS_VEHICULO.map(
     <p class="vehiculos-intro">
       Vecinos que ponen su vehículo para trasladar gente evacuada, llevar donaciones o hacer logística. La ayuda es gratis.
     </p>
-    <div class="filtros-tipo">
-      <Pestanas v-model="tipoTexto" etiqueta="Tipo de vehículo" :opciones="opcionesTipo" />
-    </div>
+    <Opciones v-model="tipoTexto" class="filtro-tipo" etiqueta="Tipo de vehículo" :columnas="4" :opciones="opcionesTipo" />
     <Pestanas
       v-model="alcanceTexto"
       class="filtro-alcance"
@@ -84,15 +82,16 @@ const opcionesTipo = [{ valor: 'todos', texto: 'Todos' }, ...TIPOS_VEHICULO.map(
 .vehiculos-intro {
   margin: 0 0 16px;
 }
-.filtros-tipo {
-  overflow-x: auto;
-  margin: 0 -20px 8px;
-  padding: 0 20px;
-  scrollbar-width: none;
+.filtro-tipo {
+  margin-bottom: 8px;
 }
-.filtros-tipo .pestanas {
-  width: max-content;
-  min-width: 100%;
+.filtro-tipo .opcion {
+  justify-content: center;
+  min-height: 44px;
+  padding: 6px 4px;
+  font-size: 14px;
+  line-height: 1.2;
+  text-align: center;
 }
 .filtro-alcance {
   margin-bottom: 16px;
