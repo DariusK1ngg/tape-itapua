@@ -1,14 +1,25 @@
+import type { TipoRuta } from './constantes'
+
 export const MIN = 60_000
 export const HORA = 60 * MIN
 
+// Cuánto se ve en el mapa un aviso, una casa, un punto de ayuda o un vehículo sin que nadie lo renueve
+export const DURACION_HORAS = 48
+export const HOGAR = { vidaHoras: DURACION_HORAS } as const
+
 export const RUTA = {
-  vidaHoras: 3,
+  vidaHoras: DURACION_HORAS,
+  // Un choque se despeja en el día: no tiene que quedar tanto como el agua o un árbol caído
+  vidaChoqueHoras: 6,
   vidaTrasLibreHoras: 1,
   libresParaCerrar: 3,
   radioUnirMetros: 250,
 } as const
 
+export const vidaRuta = (tipo?: TipoRuta) => (tipo === 'choque' ? RUTA.vidaChoqueHoras : RUTA.vidaHoras)
+
 export interface EstadoRuta {
+  tipo?: TipoRuta
   actualizado: Date
   vence: Date
   confirmaciones: number
@@ -16,21 +27,22 @@ export interface EstadoRuta {
   cerrado: boolean
 }
 
-export function nuevaRuta(ahora: Date): EstadoRuta {
-  return { actualizado: ahora, vence: new Date(ahora.getTime() + RUTA.vidaHoras * HORA), confirmaciones: 0, libres: 0, cerrado: false }
+export function nuevaRuta(ahora: Date, tipo?: TipoRuta): EstadoRuta {
+  return { tipo, actualizado: ahora, vence: new Date(ahora.getTime() + vidaRuta(tipo) * HORA), confirmaciones: 0, libres: 0, cerrado: false }
 }
 
 const masLejana = (a: Date, b: Date) => (a > b ? a : b)
 
-// "Sigue así" renueva las 3 horas. "Ya está libre" acorta la vida y, sumando votos, lo cierra.
-// Un vencimiento a más de 3 horas lo puso la moderación: confirmar no lo acorta y un solo "libre" tampoco.
+// "Sigue así" renueva el plazo. "Ya está libre" acorta la vida y, sumando votos, lo cierra.
+// Un plazo más largo que el normal lo puso la moderación: confirmar no lo acorta y un solo "libre" tampoco.
 export function aplicarVoto(r: EstadoRuta, voto: 'sigue' | 'libre', ahora: Date): EstadoRuta {
   if (r.cerrado) return r
+  const vida = vidaRuta(r.tipo) * HORA
   if (voto === 'sigue') {
-    return { ...r, actualizado: ahora, vence: masLejana(r.vence, new Date(ahora.getTime() + RUTA.vidaHoras * HORA)), confirmaciones: r.confirmaciones + 1 }
+    return { ...r, actualizado: ahora, vence: masLejana(r.vence, new Date(ahora.getTime() + vida)), confirmaciones: r.confirmaciones + 1 }
   }
   const libres = r.libres + 1
-  const extendida = r.vence.getTime() > ahora.getTime() + RUTA.vidaHoras * HORA
+  const extendida = r.vence.getTime() - r.actualizado.getTime() > vida
   const tope = new Date(ahora.getTime() + RUTA.vidaTrasLibreHoras * HORA)
   const cerrado = libres >= RUTA.libresParaCerrar || (libres >= 2 && libres > r.confirmaciones)
   return { ...r, libres, vence: extendida || r.vence < tope ? r.vence : tope, cerrado }
@@ -128,8 +140,8 @@ export function calcularSemaforo(datos: DatoHogar[]): ResultadoSemaforo {
   return { color, reportes: n, ...r, indice }
 }
 
-// Puntos de ayuda: se borran solos si nadie los confirma en 48 h
-export const AYUDA = { vidaHoras: 48, noEstaParaCerrar: 2 } as const
+// Puntos de ayuda: se borran solos si nadie los confirma
+export const AYUDA = { vidaHoras: DURACION_HORAS, noEstaParaCerrar: 2 } as const
 
 export interface EstadoAyuda {
   vence: Date
@@ -147,9 +159,9 @@ export function aplicarVotoAyuda(p: EstadoAyuda, voto: 'sigue' | 'no_esta', ahor
   return { ...p, noEsta, cerrado: noEsta >= AYUDA.noEstaParaCerrar && noEsta > p.confirmaciones }
 }
 
-// Vehículos: el ofrecimiento dura 24 h; el dueño lo renueva desde el mismo celular.
+// Vehículos: el dueño renueva el ofrecimiento desde el mismo celular.
 // Con 3 denuncias de celulares distintos se oculta hasta que la moderación lo revise.
-export const VEHICULO = { vidaHoras: 24, denunciasParaOcultar: 3 } as const
+export const VEHICULO = { vidaHoras: DURACION_HORAS, denunciasParaOcultar: 3 } as const
 
 export interface EstadoVehiculo {
   vence: Date

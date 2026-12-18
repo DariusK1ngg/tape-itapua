@@ -36,7 +36,7 @@ Cubre los 30 distritos de Itapúa, con límites de barrios y localidades del INE
 Qué vas a encontrar:
 
 - **Semáforo por barrio y por distrito**, con el detalle de cada zona y cómo se calcula.
-- **Rutas, caminos y puentes.** Cada aviso vence a las 3 horas si nadie lo confirma.
+- **Rutas, caminos y puentes.** Cada aviso vence a las 48 horas si nadie lo confirma (un choque, a las 6).
 - **Puntos de ayuda** (agua, carga de celular, internet, comida, baño, donaciones) y **albergues** cargados por la moderación.
 - **Vehículos y embarcaciones voluntarias.** El teléfono solo aparece al tocar "contactar".
 - **Avisos oficiales** de la Municipalidad, COE, Gobernación, SEN, ANDE, ESSAP, Patrulla Caminera o DMH, siempre con enlace a la fuente.

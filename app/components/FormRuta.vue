@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vidaRuta } from '#shared/reglas'
 import { pidePeligro, rutaSchema, type TipoRuta } from '#shared/esquemas'
 import { NOMBRE_TIPO_RUTA } from '#shared/tipos'
 import { ICONO_RUTA } from '~/utils/iconos'
@@ -97,7 +98,7 @@ async function mandar() {
 
     <p v-if="error" class="aviso-error" role="alert">{{ error }}</p>
     <p class="nota secundario">
-      Avisá solo lo que viste vos. Si nadie lo confirma, el reporte se borra solo a las 3 horas.
+      Avisá solo lo que viste vos. Si nadie lo confirma, el reporte se borra solo a las {{ vidaRuta(f.tipo) }} horas.
     </p>
     <BotonEnviar :estado="estadoEnvio" texto="Avisar del camino" />
   </form>

@@ -1,3 +1,4 @@
+import { HOGAR } from '#shared/reglas'
 import { z } from 'zod'
 import { dispositivoSoloSchema } from '#shared/esquemas'
 
@@ -17,9 +18,9 @@ export default defineEventHandler(async (event) => {
   const { sql } = usarDb()
   const [c] = await sql<{ telefono: string | null }[]>`
     select c.telefono from reportes_hogar c, reportes_hogar h
-    where h.id = ${id.data} and not h.oculto and coalesce(h.vence, h.creado + interval '24 hours') > now()
+    where h.id = ${id.data} and not h.oculto and coalesce(h.vence, h.creado + make_interval(hours => ${HOGAR.vidaHoras}::int)) > now()
       and c.dispositivo = h.dispositivo and c.comentario_estado = 'aprobada' and not c.oculto
-      and coalesce(c.vence, c.creado + interval '24 hours') > now()
+      and coalesce(c.vence, c.creado + make_interval(hours => ${HOGAR.vidaHoras}::int)) > now()
     order by c.creado desc limit 1`
   if (!c?.telefono) throw createError({ statusCode: 404, statusMessage: 'Esta familia ya no tiene un número publicado.' })
   return { telefono: c.telefono }

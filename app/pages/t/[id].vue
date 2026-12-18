@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { PhMapTrifold } from '@phosphor-icons/vue'
 import { horaPy, textoCompartirTramo } from '#shared/resumen'
-import { haceTexto } from '#shared/reglas'
+import { haceTexto, RUTA } from '#shared/reglas'
 import { NOMBRE_TIPO_RUTA, type RutaPublica } from '#shared/tipos'
 import { ICONO_RUTA } from '~/utils/iconos'
 
@@ -51,7 +51,7 @@ useSeoMeta({
     <article v-else class="tra">
       <div class="tra-texto">
         <h1 class="tra-titulo">Este aviso ya venció o se cerró</h1>
-        <p class="res-hora">Los avisos de rutas duran 3 horas si nadie los confirma. Mirá el mapa para ver cómo está el camino ahora.</p>
+        <p class="res-hora">Los avisos de rutas duran {{ RUTA.vidaHoras }} horas si nadie los confirma, y los de choques {{ RUTA.vidaChoqueHoras }}. Mirá el mapa para ver cómo está el camino ahora.</p>
       </div>
       <div class="tra-acciones">
         <NuxtLink to="/" class="btn btn-tinta"><PhMapTrifold :size="20" aria-hidden="true" /> Abrir el mapa</NuxtLink>

@@ -14,7 +14,7 @@ export default defineEventHandler(async (event) => {
   // Si ya hay un reporte vigente del mismo tipo a menos de 250 m, se suma como confirmación
   const margen = 0.004
   const cercanos = await sql<(typeof reportesRuta.$inferSelect)[]>`
-    select id, lat, lng, actualizado, vence, confirmaciones, libres, cerrado
+    select id, tipo, lat, lng, actualizado, vence, confirmaciones, libres, cerrado
     from reportes_ruta
     where tipo = ${d.tipo} and vence > now() and not cerrado and not oculto
       and lat between ${d.lat - margen} and ${d.lat + margen} and lng between ${d.lng - margen} and ${d.lng + margen}`
@@ -53,7 +53,7 @@ export default defineEventHandler(async (event) => {
 
   const lugar = await ubicar(d.lat, d.lng)
   const cerca = riesgo.find((p) => distanciaMetros([p.lat, p.lng], [d.lat, d.lng]) < 500)
-  const base = nuevaRuta(ahora)
+  const base = nuevaRuta(ahora, d.tipo)
   const [fila] = await db
     .insert(reportesRuta)
     .values({

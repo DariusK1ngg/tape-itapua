@@ -13,7 +13,7 @@ export default defineEventHandler((event) => {
 
 ## Cómo leer los datos
 
-- Un aviso de ruta dura 3 horas. Cada confirmación de otro vecino lo renueva 3 horas más. Si varios avisan que ya está libre, se cierra.
+- Un aviso de ruta dura 48 horas (el de un choque, 6). Cada confirmación de otro vecino vuelve a empezar el plazo. Si varios avisan que ya está libre, se cierra.
 - Que un tramo no tenga avisos quiere decir que nadie reportó nada reciente, no que esté libre.
 - Los avisos de vecinos no están verificados. Los avisos oficiales llevan su fuente.
 - En emergencias: 911 (Policía, bomberos y ambulancia) y 132 (Bomberos Voluntarios).

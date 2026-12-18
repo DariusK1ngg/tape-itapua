@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { RutaPublica } from '#shared/tipos'
 import { NOMBRE_TIPO_RUTA } from '#shared/tipos'
-import { faltaTexto, haceTexto } from '#shared/reglas'
+import { faltaTexto, haceTexto, vidaRuta } from '#shared/reglas'
 import { textoCompartirTramo } from '#shared/resumen'
 import { ICONO_RUTA } from '~/utils/iconos'
 
@@ -36,7 +36,7 @@ async function votar(voto: 'sigue' | 'libre') {
   votado.value = voto
   if (r.tipo === 'pendiente') mensaje.value = 'Guardado. Se envía cuando vuelva la señal.'
   else if (r.datos.cerrado) mensaje.value = 'Gracias. Con tu aviso, este reporte se cerró.'
-  else mensaje.value = voto === 'sigue' ? 'Gracias. El reporte sigue vigente 3 horas más.' : 'Gracias. Si otros vecinos confirman que está libre, se cierra.'
+  else mensaje.value = voto === 'sigue' ? `Gracias. El reporte sigue vigente ${vidaRuta(props.ruta.tipo)} horas más.` : 'Gracias. Si otros vecinos confirman que está libre, se cierra.'
 }
 </script>
 

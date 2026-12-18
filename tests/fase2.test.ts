@@ -39,11 +39,11 @@ describe('puntos de ayuda', () => {
 describe('vehículos', () => {
   const v = { vence: mas(VEHICULO.vidaHoras * HORA), denuncias: 0, enRevision: false, oculto: false }
 
-  it('vence a las 24 h y se renueva', () => {
-    expect(vehiculoVisible(v, mas(23 * HORA))).toBe(true)
-    expect(vehiculoVisible(v, mas(24 * HORA))).toBe(false)
+  it('vence a las 48 h y se renueva', () => {
+    expect(vehiculoVisible(v, mas(47 * HORA))).toBe(true)
+    expect(vehiculoVisible(v, mas(48 * HORA))).toBe(false)
     const r = renovarVehiculo(v, mas(20 * HORA))
-    expect(vehiculoVisible(r, mas(30 * HORA))).toBe(true)
+    expect(vehiculoVisible(r, mas(60 * HORA))).toBe(true)
   })
 
   it('con 3 denuncias queda oculto en revisión', () => {

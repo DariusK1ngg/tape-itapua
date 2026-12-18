@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { VEHICULO } from '#shared/reglas'
 import { CheckboxRoot } from 'reka-ui'
 import { PhCheck } from '@phosphor-icons/vue'
 import { vehiculoSchema } from '#shared/esquemas'
@@ -158,7 +159,7 @@ async function mandar() {
     <ElegirFoto v-model="foto" />
 
     <p v-if="error" class="aviso-error" role="alert">{{ error }}</p>
-    <p class="nota secundario">El ofrecimiento dura 24 horas. Lo renovás con un toque desde este mismo celular.</p>
+    <p class="nota secundario">El ofrecimiento dura {{ VEHICULO.vidaHoras }} horas. Lo renovás con un toque desde este mismo celular.</p>
     <BotonEnviar :estado="estadoEnvio" texto="Publicar mi vehículo" />
   </form>
 </template>

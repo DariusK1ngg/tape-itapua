@@ -38,7 +38,7 @@ export const reportesHogar = pgTable('reportes_hogar', {
   // Nunca sale en el estado público ni en los datos abiertos: solo por /contacto
   telefono: varchar({ length: 12 }),
   contacto: contactoEnum(),
-  // Null: dura 24 h desde creado. Con fecha: la puso la moderación.
+  // Null: dura el plazo normal desde creado. Con fecha: la puso la moderación.
   vence: timestamp({ withTimezone: true }),
   origen: varchar({ length: 16 }).notNull().default('formulario'),
   oculto: boolean().notNull().default(false),
@@ -141,7 +141,7 @@ export const puntosAyuda = pgTable('puntos_ayuda', {
   fuenteUrl: text(),
   confirmaciones: integer().notNull().default(0),
   noEsta: integer().notNull().default(0),
-  // Null hasta que un vecino lo confirma o la moderación le cambia la duración; antes se deduce de vence
+  // Null hasta que un vecino lo confirma
   confirmado: timestamp({ withTimezone: true }),
   cerrado: boolean().notNull().default(false),
   oculto: boolean().notNull().default(false),

@@ -29,7 +29,7 @@ const TITULOS: Record<ItemEditable['objeto'], string> = {
 }
 const DURACIONES = [
   { valor: 'igual', texto: 'Como está' }, { valor: '6', texto: '6 h' }, { valor: '12', texto: '12 h' },
-  { valor: '24', texto: '1 día' }, { valor: '72', texto: '3 días' }, { valor: '168', texto: '1 semana' },
+  { valor: '48', texto: '2 días' }, { valor: '72', texto: '3 días' }, { valor: '168', texto: '1 semana' },
 ]
 const ahora = useAhora()
 const vence = computed(() => (props.item && 'vence' in props.item ? props.item.vence : null))

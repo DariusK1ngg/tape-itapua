@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { RUTA } from '#shared/reglas'
 import { PhCaretRight, PhRadio, PhTable } from '@phosphor-icons/vue'
 
 const abierto = defineModel<boolean>('abierto', { required: true })
@@ -43,7 +44,7 @@ const distrito = computed(() => distritoPorId(props.distritoId))
       </nav>
 
       <p>
-        Un aviso de ruta dura 3 horas. Cada vez que alguien confirma que sigue igual, dura 3 horas más. Si varios avisan que ya
+        Un aviso de ruta dura {{ RUTA.vidaHoras }} horas, y el de un choque {{ RUTA.vidaChoqueHoras }}. Cada vez que alguien confirma que sigue igual, el plazo vuelve a empezar. Si varios avisan que ya
         está libre, se cierra. Si se ve que va para largo, la moderación lo puede dejar más tiempo. Cuando un tramo no tiene avisos, quiere decir que nadie reportó nada reciente, no que se pueda pasar.
       </p>
       <p>

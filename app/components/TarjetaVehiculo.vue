@@ -2,7 +2,7 @@
 import { PhPhoneCall, PhWhatsappLogo } from '@phosphor-icons/vue'
 import type { VehiculoPublico } from '#shared/tipos'
 import { NOMBRE_TIPO_VEHICULO } from '#shared/tipos'
-import { faltaTexto, haceTexto } from '#shared/reglas'
+import { faltaTexto, haceTexto, VEHICULO } from '#shared/reglas'
 import { EMBARCACIONES, MOTIVOS_DENUNCIA } from '#shared/constantes'
 import { ICONO_VEHICULO } from '~/utils/iconos'
 
@@ -88,7 +88,7 @@ async function renovar() {
         {{ pidiendo ? 'Buscando…' : v.contacto === 'whatsapp' ? 'Contactar por WhatsApp' : 'Contactar por llamada' }}
       </button>
       <button v-if="mio" type="button" class="btn btn-suave" :disabled="renovado" @click="renovar">
-        {{ renovado ? 'Renovado por 24 h' : 'Sigo disponible' }}
+        {{ renovado ? `Renovado por ${VEHICULO.vidaHoras} h` : 'Sigo disponible' }}
       </button>
       <button v-else-if="!denunciado" type="button" class="btn btn-suave" :aria-expanded="denunciando" @click="denunciando = !denunciando">
         Denunciar

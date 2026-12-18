@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { AYUDA } from '#shared/reglas'
 import { CheckboxGroupRoot, CheckboxRoot } from 'reka-ui'
 import { ayudaSchema } from '#shared/esquemas'
 import { NOMBRE_TIPO_AYUDA } from '#shared/tipos'
@@ -85,7 +86,7 @@ async function mandar() {
     <ElegirFoto v-model="foto" />
 
     <p v-if="error" class="aviso-error" role="alert">{{ error }}</p>
-    <p class="nota secundario">Si nadie lo confirma en 48 horas, el punto se borra solo.</p>
+    <p class="nota secundario">Si nadie lo confirma en {{ AYUDA.vidaHoras }} horas, el punto se borra solo.</p>
     <BotonEnviar :estado="estadoEnvio" texto="Publicar punto de ayuda" />
   </form>
 </template>

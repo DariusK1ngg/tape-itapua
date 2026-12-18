@@ -8,18 +8,24 @@ const t0 = new Date('2026-12-14T15:00:00-03:00')
 const mas = (ms: number) => new Date(t0.getTime() + ms)
 
 describe('vencimiento de rutas', () => {
-  it('un reporte nuevo vence a las 3 horas', () => {
+  it('un reporte nuevo vence a las 48 horas', () => {
     const r = nuevaRuta(t0)
-    expect(r.vence.getTime() - t0.getTime()).toBe(3 * HORA)
-    expect(rutaVigente(r, mas(2 * HORA + 59 * MIN))).toBe(true)
-    expect(rutaVigente(r, mas(3 * HORA))).toBe(false)
+    expect(r.vence.getTime() - t0.getTime()).toBe(48 * HORA)
+    expect(rutaVigente(r, mas(47 * HORA + 59 * MIN))).toBe(true)
+    expect(rutaVigente(r, mas(48 * HORA))).toBe(false)
   })
 
-  it('cada confirmación lo extiende 3 horas desde ese momento', () => {
+  it('un choque dura 6 horas, también al confirmarlo', () => {
+    const r = nuevaRuta(t0, 'choque')
+    expect(r.vence).toEqual(mas(6 * HORA))
+    expect(aplicarVoto(r, 'sigue', mas(5 * HORA)).vence).toEqual(mas(11 * HORA))
+  })
+
+  it('cada confirmación lo extiende 48 horas desde ese momento', () => {
     let r = nuevaRuta(t0)
     r = aplicarVoto(r, 'sigue', mas(2 * HORA))
     expect(r.confirmaciones).toBe(1)
-    expect(r.vence.getTime()).toBe(mas(5 * HORA).getTime())
+    expect(r.vence.getTime()).toBe(mas(50 * HORA).getTime())
     expect(r.actualizado.getTime()).toBe(mas(2 * HORA).getTime())
     expect(rutaVigente(r, mas(4 * HORA))).toBe(true)
   })
@@ -33,8 +39,8 @@ describe('vencimiento de rutas', () => {
   })
 
   it('no alarga la vida si ya vencía antes', () => {
-    const r = aplicarVoto(nuevaRuta(t0), 'libre', mas(2 * HORA + 30 * MIN))
-    expect(r.vence.getTime()).toBe(mas(3 * HORA).getTime())
+    const r = aplicarVoto(nuevaRuta(t0), 'libre', mas(47 * HORA + 30 * MIN))
+    expect(r.vence.getTime()).toBe(mas(48 * HORA).getTime())
   })
 
   it('si la moderación lo extendió, ni una confirmación ni un solo "libre" lo acortan', () => {

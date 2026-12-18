@@ -483,13 +483,13 @@ const form = reactive({
   fuente: (fuenteGuardada && FUENTES_OFICIALES.includes(fuenteGuardada) ? fuenteGuardada : 'COE') as (typeof FUENTES_OFICIALES)[number],
   fuenteUrl: '',
   distritoId: '',
-  horas: '24',
+  horas: '48',
 })
 // Los albergues van por la otra opción, que los pone como punto en el mapa
 const TIPOS_AVISO = TIPOS_OFICIAL.filter((t) => t !== 'albergue')
 const tipoTexto = computed({ get: () => form.tipo as string, set: (v) => (form.tipo = v as TipoOficial) })
 const VIGENCIA = [
-  { valor: '6', texto: '6 h' }, { valor: '12', texto: '12 h' }, { valor: '24', texto: '1 día' }, { valor: '72', texto: '3 días' }, { valor: '168', texto: '1 semana' },
+  { valor: '6', texto: '6 h' }, { valor: '12', texto: '12 h' }, { valor: '48', texto: '2 días' }, { valor: '72', texto: '3 días' }, { valor: '168', texto: '1 semana' },
 ]
 const publicando = ref(false)
 const publicado = ref(false)

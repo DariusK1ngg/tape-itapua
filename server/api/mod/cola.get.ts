@@ -1,3 +1,4 @@
+import { HOGAR } from '#shared/reglas'
 // Una sola consulta en JSON (como /api/estado): evita 8+ viajes en serie al pooler de Supabase y devuelve `yo` en el mismo pedido.
 export default defineEventHandler(async (event) => {
   const m = await requerirModerador(event)
@@ -25,8 +26,8 @@ export default defineEventHandler(async (event) => {
       'hogares', coalesce((select json_agg(x) from (
         select id, creado, lat, lng, distrito_id as "distritoId", barrio_id as "barrioId",
           luz, luz_desde as "luzDesde", agua, agua_casa as "aguaCasa", senal, operadora, comentario,
-          comentario_estado as "comentarioEstado", telefono, coalesce(vence, creado + interval '24 hours') as vence
-        from reportes_hogar where coalesce(vence, creado + interval '24 hours') > now() and not oculto
+          comentario_estado as "comentarioEstado", telefono, coalesce(vence, creado + make_interval(hours => ${HOGAR.vidaHoras}::int)) as vence
+        from reportes_hogar where coalesce(vence, creado + make_interval(hours => ${HOGAR.vidaHoras}::int)) > now() and not oculto
         order by creado desc limit 200) x), '[]'),
       'riesgo', coalesce((select json_agg(x) from (
         select id, nombre, detalle, lat, lng, fuente, a_verificar as "aVerificar"

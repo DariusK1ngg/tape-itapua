@@ -132,7 +132,7 @@ export const avisoOficialSchema = z.object({
   lat: lat.optional(),
   lng: lng.optional(),
   distritoId: z.string().regex(/^07\d{2}$/).optional(),
-  horasVigencia: z.number().int().min(1).max(24 * 14).default(24),
+  horasVigencia: z.number().int().min(1).max(24 * 14).default(48),
 })
 
 export const albergueSchema = z.object({

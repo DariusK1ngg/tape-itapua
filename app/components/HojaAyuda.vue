@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { AyudaPublica } from '#shared/tipos'
 import { NOMBRE_TIPO_AYUDA } from '#shared/tipos'
-import { faltaTexto, haceTexto } from '#shared/reglas'
+import { faltaTexto, haceTexto, AYUDA } from '#shared/reglas'
 import { ICONO_AYUDA } from '~/utils/iconos'
 
 const abierto = defineModel<boolean>('abierto', { required: true })
@@ -28,7 +28,7 @@ async function votar(voto: 'sigue' | 'no_esta') {
   votado.value = true
   mensaje.value = r.tipo === 'pendiente'
     ? 'Guardado. Se envía cuando vuelva la señal.'
-    : voto === 'sigue' ? 'Gracias. El punto sigue publicado 48 horas más.' : 'Gracias. Si otro vecino confirma que ya no está, se saca del mapa.'
+    : voto === 'sigue' ? `Gracias. El punto sigue publicado ${AYUDA.vidaHoras} horas más.` : 'Gracias. Si otro vecino confirma que ya no está, se saca del mapa.'
 }
 </script>
 

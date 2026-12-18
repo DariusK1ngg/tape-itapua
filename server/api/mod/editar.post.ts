@@ -1,6 +1,6 @@
 import { eq, sql } from 'drizzle-orm'
 import { editarModSchema } from '#shared/esquemas'
-import { HORA } from '#shared/reglas'
+import { HORA, HOGAR, RUTA } from '#shared/reglas'
 import { ayudaPublica, hogarPublico, hogarVigente, oficialPublico, rutaPublica, vehiculoPublico } from '../../utils/publico'
 
 export default defineEventHandler(async (event) => {
@@ -16,7 +16,16 @@ export default defineEventHandler(async (event) => {
   if (d.objeto === 'ruta') {
     const [fila] = await db
       .update(schema.reportesRuta)
-      .set({ tipo: d.tipo, comentario: d.comentario, ...(hasta ? { vence: hasta } : {}) })
+      .set({
+        tipo: d.tipo,
+        comentario: d.comentario,
+        // Un aviso que pasa a ser choque toma el plazo corto; `tipo` acá es todavía el anterior
+        ...(hasta
+          ? { vence: hasta }
+          : d.tipo === 'choque'
+            ? { vence: sql`case when tipo = 'choque' then vence else least(vence, now() + make_interval(hours => ${RUTA.vidaChoqueHoras}::int)) end` }
+            : {}),
+      })
       .where(eq(schema.reportesRuta.id, d.id))
       .returning()
     if (!fila) throw createError({ statusCode: 404, statusMessage: 'No se encontró el aviso de ruta' })
@@ -30,7 +39,7 @@ export default defineEventHandler(async (event) => {
       .update(schema.puntosAyuda)
       .set({
         nombre: d.nombre, tipos: d.tipos, detalle: d.detalle, horario: d.horario,
-        ...(hasta ? { vence: hasta, confirmado: sql`coalesce(${schema.puntosAyuda.confirmado}, ${schema.puntosAyuda.vence} - interval '48 hours')` } : {}),
+        ...(hasta ? { vence: hasta } : {}),
       })
       .where(eq(schema.puntosAyuda.id, d.id))
       .returning()
@@ -96,7 +105,7 @@ export default defineEventHandler(async (event) => {
     if (hasta) {
       await db.update(schema.reportesHogar)
         .set({ vence: hasta })
-        .where(sql`dispositivo = ${fila.dispositivo} and not oculto and coalesce(vence, creado + interval '24 hours') > now()`)
+        .where(sql`dispositivo = ${fila.dispositivo} and not oculto and coalesce(vence, creado + make_interval(hours => ${HOGAR.vidaHoras}::int)) > now()`)
     }
     await registrar(m, 'editar', 'hogar', d.id, detalle())
     await avisar(event, 'hogar', (await hogarVigente(fila.dispositivo)) ?? hogarPublico(fila))
@@ -113,7 +122,7 @@ export default defineEventHandler(async (event) => {
         comentario: fila.comentario,
         comentarioEstado: fila.comentarioEstado,
         telefono: fila.telefono,
-        vence: (hasta ?? fila.vence ?? new Date(fila.creado.getTime() + 24 * HORA)).toISOString(),
+        vence: (hasta ?? fila.vence ?? new Date(fila.creado.getTime() + HOGAR.vidaHoras * HORA)).toISOString(),
       },
     }
   }
